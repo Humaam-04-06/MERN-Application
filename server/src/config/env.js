@@ -24,6 +24,9 @@ const envSchema = z
     CSRF_SECRET: z
       .string()
       .min(32, 'CSRF_SECRET must be at least 32 characters long'),
+    MFA_ENCRYPTION_KEY: z
+      .string()
+      .min(32, 'MFA_ENCRYPTION_KEY must be at least 32 characters long'),
     RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
     RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
@@ -35,6 +38,16 @@ const envSchema = z
         code: 'custom',
         path: ['CSRF_SECRET'],
         message: 'CSRF_SECRET must be distinct from JWT_SECRET',
+      });
+    }
+    if (
+      data.MFA_ENCRYPTION_KEY === data.JWT_SECRET ||
+      data.MFA_ENCRYPTION_KEY === data.CSRF_SECRET
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MFA_ENCRYPTION_KEY'],
+        message: 'MFA_ENCRYPTION_KEY must be distinct from JWT_SECRET and CSRF_SECRET',
       });
     }
 

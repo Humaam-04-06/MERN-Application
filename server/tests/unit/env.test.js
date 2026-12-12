@@ -9,6 +9,7 @@ const validBaseEnv = {
   JWT_SECRET: 'a-very-strong-jwt-secret-at-least-32-chars',
   JWT_EXPIRES_IN: '1d',
   CSRF_SECRET: 'a-separate-strong-csrf-secret-32-chars!',
+  MFA_ENCRYPTION_KEY: 'a-separate-mfa-encryption-key-32-chars!!',
 };
 
 describe('parseEnv (unit)', () => {
@@ -47,5 +48,14 @@ describe('parseEnv (unit)', () => {
     const config = parseEnv(validBaseEnv);
     expect(config.TRUST_PROXY).toBe(0);
     expect(() => parseEnv({ ...validBaseEnv, TRUST_PROXY: '-1' })).toThrow();
+  });
+
+  it('rejects weak or duplicated MFA_ENCRYPTION_KEY', () => {
+    expect(() =>
+      parseEnv({ ...validBaseEnv, MFA_ENCRYPTION_KEY: 'short' })
+    ).toThrow();
+    expect(() =>
+      parseEnv({ ...validBaseEnv, MFA_ENCRYPTION_KEY: validBaseEnv.JWT_SECRET })
+    ).toThrow();
   });
 });

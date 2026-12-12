@@ -15,6 +15,7 @@ function buildTestApp(overrides = {}) {
     JWT_SECRET: 'integration-test-jwt-secret-minimum-32-chars',
     JWT_EXPIRES_IN: '1d',
     CSRF_SECRET: 'integration-test-csrf-secret-minimum-32-chars',
+    MFA_ENCRYPTION_KEY: 'integration-test-mfa-key-minimum-32-chars!!',
     RATE_LIMIT_MAX: '20',
     AUTH_RATE_LIMIT_MAX: '5',
     ...overrides,

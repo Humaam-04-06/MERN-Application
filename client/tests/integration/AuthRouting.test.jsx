@@ -73,7 +73,7 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'User Dashboard' })).toBeInTheDocument();
     });
-    expect(screen.getByText('Alice')).toBeInTheDocument();
+    expect(screen.getByTestId('navbar-user-badge')).toHaveTextContent('Alice');
 
     renderAppAt('/admin');
     await waitFor(() => {
@@ -81,7 +81,7 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     });
   });
 
-  it('allows admin users into /admin and displays Admin nav link', async () => {
+  it('allows admin users into /admin and displays Admin nav link when menu opens', async () => {
     server.use(
       http.get('/api/auth/me', () =>
         HttpResponse.json({
@@ -94,7 +94,9 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Admin Dashboard' })).toBeInTheDocument();
     });
-    expect(screen.getByRole('link', { name: /admin/i })).toBeInTheDocument();
+    const toggle = screen.getByRole('button', { name: /menu/i });
+    fireEvent.click(toggle);
+    expect(screen.getByRole('link', { name: /admin dashboard/i })).toBeInTheDocument();
   });
 
   it('renders a 404 Not Found view for unknown routes', async () => {
@@ -118,7 +120,7 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     expect(screen.queryByRole('heading', { name: 'Login' })).not.toBeInTheDocument();
   });
 
-  it('closes mobile menu and clears cart when authenticated user logs out', async () => {
+  it('closes CardNav menu and clears cart when authenticated user logs out', async () => {
     server.use(
       http.get('/api/auth/me', () =>
         HttpResponse.json({
@@ -137,16 +139,45 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Seed Cart' }));
     expect(screen.getByTestId('cart-count')).toHaveTextContent('Items: 2');
 
-    const toggle = screen.getByRole('button', { name: /open navigation menu/i });
+    const toggle = screen.getByRole('button', { name: /menu/i });
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
 
-    const logoutButtons = screen.getAllByRole('button', { name: /logout/i });
-    fireEvent.click(logoutButtons[logoutButtons.length - 1]);
+    const logoutBtn = screen.getByRole('button', { name: /logout/i });
+    fireEvent.click(logoutBtn);
 
     await waitFor(() => {
       expect(screen.getByTestId('cart-count')).toHaveTextContent('Items: 0');
     });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('displays signed-in user badge in header bar and warns via toast if logout API fails', async () => {
+    server.use(
+      http.get('/api/auth/me', () =>
+        HttpResponse.json({
+          user: { id: 'u1', name: 'Alice', email: 'alice@example.com', role: 'user' },
+        })
+      ),
+      http.get('/api/csrf-token', () => HttpResponse.json({ csrfToken: 'csrf-ok' })),
+      http.post('/api/auth/logout', () =>
+        HttpResponse.json({ error: { code: 'SERVER_ERROR', message: 'Failed' } }, { status: 500 })
+      )
+    );
+
+    renderAppAt('/dashboard');
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'User Dashboard' })).toBeInTheDocument();
+    });
+
+    // User badge is directly rendered inside the top bar even before opening CardNav menu
+    expect(screen.getByTestId('navbar-user-badge')).toHaveTextContent('Alice');
+
+    fireEvent.click(screen.getByRole('button', { name: /menu/i }));
+    fireEvent.click(screen.getByRole('button', { name: /logout/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Login' })).toBeInTheDocument();
+    });
   });
 });

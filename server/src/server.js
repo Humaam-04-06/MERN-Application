@@ -9,8 +9,16 @@ const logger = createLogger({
   level: envConfig.NODE_ENV === 'production' ? 'info' : 'debug',
 });
 
-await connectDatabase(envConfig.MONGODB_URI);
-logger.info('Connected to MongoDB');
+try {
+  await connectDatabase(envConfig.MONGODB_URI);
+  logger.info('Connected to MongoDB');
+} catch (err) {
+  logger.error(
+    { errMessage: err?.message },
+    'Failed to connect to MongoDB. Ensure Docker Desktop is running ("docker compose up -d") or check MONGODB_URI in server/.env.'
+  );
+  process.exit(1);
+}
 
 const app = createApp({ envConfig, logger });
 

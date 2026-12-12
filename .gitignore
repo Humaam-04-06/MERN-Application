@@ -1,0 +1,22 @@
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+build/
+coverage/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs & OS Files
+logs/
+*.log
+.DS_Store
+Thumbs.db
+
+# Uploads (local fallback if any)
+uploads/
+server/uploads/

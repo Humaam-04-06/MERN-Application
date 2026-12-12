@@ -1,0 +1,90 @@
+import { z } from 'zod';
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(5000),
+    MONGODB_URI: z
+      .string()
+      .trim()
+      .min(1, 'MONGODB_URI is required')
+      .refine(
+        (val) => val.startsWith('mongodb://') || val.startsWith('mongodb+srv://'),
+        'MONGODB_URI must start with mongodb:// or mongodb+srv://'
+      ),
+    CLIENT_URL: z
+      .string()
+      .trim()
+      .min(1, 'CLIENT_URL is required')
+      .refine((val) => !val.includes('*'), 'CLIENT_URL must not contain wildcard (*)'),
+    JWT_SECRET: z
+      .string()
+      .min(32, 'JWT_SECRET must be at least 32 characters long'),
+    JWT_EXPIRES_IN: z.string().trim().min(1).default('1d'),
+    CSRF_SECRET: z
+      .string()
+      .min(32, 'CSRF_SECRET must be at least 32 characters long'),
+    RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
+    RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
+    AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+    TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  })
+  .superRefine((data, ctx) => {
+    if (data.CSRF_SECRET === data.JWT_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CSRF_SECRET'],
+        message: 'CSRF_SECRET must be distinct from JWT_SECRET',
+      });
+    }
+
+    const origins = data.CLIENT_URL.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (origins.length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CLIENT_URL'],
+        message: 'CLIENT_URL must contain at least one valid origin',
+      });
+      return;
+    }
+
+    for (const origin of origins) {
+      try {
+        const parsed = new URL(origin);
+        if (!['http:', 'https:'].includes(parsed.protocol)) {
+          throw new Error('Invalid protocol');
+        }
+      } catch {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['CLIENT_URL'],
+          message: `Invalid origin URL in CLIENT_URL: ${origin}`,
+        });
+      }
+    }
+  });
+
+/**
+ * Validates raw environment variables at startup and returns a normalized config object.
+ */
+export function parseEnv(rawEnv = process.env) {
+  const result = envSchema.safeParse(rawEnv);
+  if (!result.success) {
+    const messages = result.error.issues.map(
+      (issue) => `${issue.path.join('.') || 'env'}: ${issue.message}`
+    );
+    throw new Error(`Invalid environment configuration:\n- ${messages.join('\n- ')}`);
+  }
+
+  const CLIENT_ORIGINS = result.data.CLIENT_URL.split(',')
+    .map((s) => new URL(s.trim()).origin)
+    .filter(Boolean);
+
+  return {
+    ...result.data,
+    CLIENT_ORIGINS,
+  };
+}

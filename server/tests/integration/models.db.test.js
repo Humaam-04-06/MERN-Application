@@ -70,8 +70,9 @@ describe('Phase 2 Database Models & RLS Isolation (integration)', () => {
       passwordHash,
     });
 
-    const result = await User.findOne({ email: { $ne: '' } });
-    expect(result).toBeNull();
+    await expect(User.findOne({ email: { $ne: '' } })).rejects.toThrow(
+      /Cast to string failed/
+    );
   });
 
   it('enforces unique Category slug and prevents cross-user Order BOLA via RLS scoping', async () => {

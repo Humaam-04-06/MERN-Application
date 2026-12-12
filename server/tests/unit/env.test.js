@@ -58,4 +58,34 @@ describe('parseEnv (unit)', () => {
       parseEnv({ ...validBaseEnv, MFA_ENCRYPTION_KEY: validBaseEnv.JWT_SECRET })
     ).toThrow();
   });
+
+  it('parses optional SMTP settings with safe defaults and boolean SMTP_SECURE', () => {
+    const config = parseEnv({
+      ...validBaseEnv,
+      SMTP_HOST: 'smtp.example.com',
+      SMTP_PORT: '465',
+      SMTP_SECURE: 'true',
+      SMTP_USER: 'mailer@example.com',
+      SMTP_PASS: 'app-password',
+      EMAIL_FROM: 'Inventory <noreply@example.com>',
+    });
+
+    expect(config.SMTP_HOST).toBe('smtp.example.com');
+    expect(config.SMTP_PORT).toBe(465);
+    expect(config.SMTP_SECURE).toBe(true);
+    expect(config.EMAIL_FROM).toBe('Inventory <noreply@example.com>');
+
+    const defaults = parseEnv(validBaseEnv);
+    expect(defaults.SMTP_PORT).toBe(1025);
+    expect(defaults.SMTP_SECURE).toBe(false);
+  });
+
+  it('rejects partial SMTP_USER / SMTP_PASS configuration', () => {
+    expect(() =>
+      parseEnv({ ...validBaseEnv, SMTP_USER: 'only-user' })
+    ).toThrow(/SMTP_PASS/i);
+    expect(() =>
+      parseEnv({ ...validBaseEnv, SMTP_PASS: 'only-pass' })
+    ).toThrow(/SMTP_USER/i);
+  });
 });

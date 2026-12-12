@@ -31,6 +31,18 @@ const envSchema = z
     RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
     TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+    SMTP_HOST: z.string().trim().min(1).default('127.0.0.1'),
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
+    SMTP_SECURE: z
+      .preprocess((val) => val === true || val === 'true', z.boolean())
+      .default(false),
+    SMTP_USER: z.string().trim().default(''),
+    SMTP_PASS: z.string().default(''),
+    EMAIL_FROM: z
+      .string()
+      .trim()
+      .min(1)
+      .default('"Smart Inventory" <noreply@smartinventory.local>'),
   })
   .superRefine((data, ctx) => {
     if (data.CSRF_SECRET === data.JWT_SECRET) {
@@ -48,6 +60,13 @@ const envSchema = z
         code: 'custom',
         path: ['MFA_ENCRYPTION_KEY'],
         message: 'MFA_ENCRYPTION_KEY must be distinct from JWT_SECRET and CSRF_SECRET',
+      });
+    }
+    if (Boolean(data.SMTP_USER) !== Boolean(data.SMTP_PASS)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [data.SMTP_USER ? 'SMTP_PASS' : 'SMTP_USER'],
+        message: 'SMTP_USER and SMTP_PASS must both be provided together',
       });
     }
 

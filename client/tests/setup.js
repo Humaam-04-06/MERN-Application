@@ -10,6 +10,14 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
   };
 }
 
+if (typeof globalThis.IntersectionObserver === 'undefined') {
+  globalThis.IntersectionObserver = class IntersectionObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
   window.matchMedia = () => ({
     matches: false,
@@ -27,6 +35,10 @@ if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
 
 if (typeof window !== 'undefined') {
   window.scrollTo = () => {};
+}
+
+if (typeof HTMLCanvasElement !== 'undefined') {
+  HTMLCanvasElement.prototype.getContext = () => null;
 }
 
 afterEach(() => {

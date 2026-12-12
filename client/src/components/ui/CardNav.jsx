@@ -1,7 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowUpRight01Icon } from '@hugeicons/core-free-icons';
+import { sanitizeNavUrl } from '../../lib/sanitizeUrl.js';
 import './CardNav.css';
+
+export { sanitizeNavUrl };
 
 const THEMES = {
   brand: {
@@ -106,37 +109,6 @@ const NARROW = 560;
 const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-
-export function sanitizeNavUrl(rawUrl, { fallback = '#', allowDataImage = false } = {}) {
-  if (typeof rawUrl !== 'string') return fallback;
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return fallback;
-
-  // Strip control characters and whitespace when checking protocol prefix
-  const normalized = trimmed.replace(/[\u0000-\u0020]+/g, '');
-  if (/^(javascript|vbscript):/i.test(normalized)) {
-    return fallback;
-  }
-
-  if (normalized.startsWith('/') || normalized.startsWith('./') || normalized.startsWith('../') || normalized.startsWith('#')) {
-    return trimmed;
-  }
-
-  if (allowDataImage && /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(normalized)) {
-    return trimmed;
-  }
-
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:' || parsed.protocol === 'mailto:') {
-      return trimmed;
-    }
-  } catch {
-    return fallback;
-  }
-
-  return fallback;
-}
 
 const easeOut = (t) => 1 - (1 - t) ** 3;
 

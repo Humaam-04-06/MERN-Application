@@ -208,5 +208,19 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     expect(screen.getByRole('link', { name: /browse catalog/i })).toHaveAttribute('href', '/products');
     expect(screen.getByRole('main')).not.toHaveClass('max-w-7xl');
     expect(scrollSpy).toHaveBeenCalledWith(0, 0);
+
+    // Second landing section: InfiniteMenu STOW interactive globe with distinct routes
+    expect(screen.getByRole('region', { name: /explore stow workflows/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /live stockroom/i })).toBeInTheDocument();
+
+    const nextBtn = screen.getByRole('button', { name: /next item/i });
+    fireEvent.click(nextBtn);
+    expect(screen.getByRole('link', { name: /open order dispatch/i })).toHaveAttribute('href', '/orders');
+
+    fireEvent.click(nextBtn);
+    expect(screen.getByRole('link', { name: /open smart categories/i })).toHaveAttribute(
+      'href',
+      '/products?view=categories'
+    );
   });
 });

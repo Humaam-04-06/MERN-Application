@@ -153,4 +153,14 @@ describe('Phase 1 Security Foundation & Health API (integration)', () => {
     expect(res.body.error.code).toBe('BAD_INPUT');
     expect(res.body.error.details).toBeUndefined();
   });
+
+  it('GET /api/auth/session returns 200 with user=null for guests while /api/auth/me enforces 401', async () => {
+    const app = buildTestApp();
+    const sessionRes = await request(app).get('/api/auth/session');
+
+    expect(sessionRes.status).toBe(200);
+    expect(sessionRes.body).toEqual({ authenticated: false, user: null });
+
+    await request(app).get('/api/auth/me').expect(401);
+  });
 });

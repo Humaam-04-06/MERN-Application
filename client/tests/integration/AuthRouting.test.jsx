@@ -10,8 +10,8 @@ import { CartProvider, useCart } from '../../src/context/CartContext.jsx';
 import { ThemeProvider } from '../../src/context/ThemeContext.jsx';
 
 const server = setupServer(
-  http.get('/api/auth/me', () =>
-    HttpResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Not logged in' } }, { status: 401 })
+  http.get('/api/auth/session', () =>
+    HttpResponse.json({ authenticated: false, user: null }, { status: 200 })
   )
 );
 
@@ -65,8 +65,9 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
 
   it('allows authenticated regular user into /dashboard but blocks /admin', async () => {
     server.use(
-      http.get('/api/auth/me', () =>
+      http.get('/api/auth/session', () =>
         HttpResponse.json({
+          authenticated: true,
           user: { id: 'u1', name: 'Alice', email: 'alice@example.com', role: 'user' },
         })
       )
@@ -86,8 +87,9 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
 
   it('allows admin users into /admin and displays Admin nav link when menu opens', async () => {
     server.use(
-      http.get('/api/auth/me', () =>
+      http.get('/api/auth/session', () =>
         HttpResponse.json({
+          authenticated: true,
           user: { id: 'a1', name: 'Boss Admin', email: 'admin@example.com', role: 'admin' },
         })
       )
@@ -109,9 +111,9 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     });
   });
 
-  it('shows a retry error instead of redirecting on /api/auth/me 500 server failure', async () => {
+  it('shows a retry error instead of redirecting on /api/auth/session 500 server failure', async () => {
     server.use(
-      http.get('/api/auth/me', () =>
+      http.get('/api/auth/session', () =>
         HttpResponse.json({ error: { code: 'SERVER_ERROR', message: 'Down' } }, { status: 500 })
       )
     );
@@ -125,8 +127,9 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
 
   it('closes CardNav menu and clears cart when authenticated user logs out', async () => {
     server.use(
-      http.get('/api/auth/me', () =>
+      http.get('/api/auth/session', () =>
         HttpResponse.json({
+          authenticated: true,
           user: { id: 'u1', name: 'Alice', email: 'alice@example.com', role: 'user' },
         })
       ),
@@ -157,8 +160,9 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
 
   it('displays signed-in user badge in header bar and warns via toast if logout API fails', async () => {
     server.use(
-      http.get('/api/auth/me', () =>
+      http.get('/api/auth/session', () =>
         HttpResponse.json({
+          authenticated: true,
           user: { id: 'u1', name: 'Alice', email: 'alice@example.com', role: 'user' },
         })
       ),

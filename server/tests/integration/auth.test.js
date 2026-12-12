@@ -170,6 +170,11 @@ describe('Phase 4 Auth, Email Verification, Password Recovery & MFA (integration
     expect(meRes.status).toBe(200);
     expect(meRes.body.user.email).toBe('alice@example.com');
 
+    const sessionRes = await request(app).get('/api/auth/session').set('Cookie', cookies);
+    expect(sessionRes.status).toBe(200);
+    expect(sessionRes.body.authenticated).toBe(true);
+    expect(sessionRes.body.user.email).toBe('alice@example.com');
+
     // Non-admin user blocked from admin route (RBAC)
     const adminRes = await request(app)
       .get('/api/_test-admin-only')
@@ -185,6 +190,9 @@ describe('Phase 4 Auth, Email Verification, Password Recovery & MFA (integration
     cookies = mergeCookies(cookies, logoutRes.headers['set-cookie']);
 
     await request(app).get('/api/auth/me').set('Cookie', cookies).expect(401);
+    const postLogoutSession = await request(app).get('/api/auth/session').set('Cookie', cookies);
+    expect(postLogoutSession.status).toBe(200);
+    expect(postLogoutSession.body).toEqual({ authenticated: false, user: null });
   });
 
   it('handles forgot-password -> reset-password and invalidates prior sessions via tokenVersion', async () => {

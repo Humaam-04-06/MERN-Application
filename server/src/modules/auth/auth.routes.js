@@ -15,7 +15,7 @@ export function createAuthRouter({ envConfig, mailer, authLimiter, authMiddlewar
   const router = Router();
   const authService = createAuthService({ envConfig, mailer });
   const controller = createAuthController(authService);
-  const { requireAuth, requireVerified } = authMiddleware;
+  const { requireAuth, optionalAuth, requireVerified } = authMiddleware;
 
   router.post('/register', authLimiter, validateBody(registerSchema), controller.register);
   router.get(
@@ -46,6 +46,7 @@ export function createAuthRouter({ envConfig, mailer, authLimiter, authMiddlewar
     controller.confirmTotp
   );
   router.post('/logout', controller.logout);
+  router.get('/session', optionalAuth, controller.session);
   router.get('/me', requireAuth, controller.me);
   router.post(
     '/forgot-password',

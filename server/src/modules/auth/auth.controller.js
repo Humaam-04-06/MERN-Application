@@ -84,6 +84,13 @@ export function createAuthController(authService) {
       res.status(200).json({ user: req.user });
     },
 
+    session: (req, res) => {
+      res.status(200).json({
+        authenticated: Boolean(req.user),
+        user: req.user || null,
+      });
+    },
+
     forgotPassword: async (req, res, next) => {
       try {
         await authService.forgotPassword(req.body.email);

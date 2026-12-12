@@ -13,7 +13,7 @@ export function AuthProvider({ children }) {
     queryKey: AUTH_ME_QUERY_KEY,
     queryFn: async () => {
       try {
-        const res = await api.get('/auth/me');
+        const res = await api.get('/auth/session');
         return res.data?.user || null;
       } catch (err) {
         if (err?.response?.status === 401 || err?.response?.status === 403) {

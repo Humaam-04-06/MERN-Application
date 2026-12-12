@@ -12,6 +12,13 @@ import { ThemeProvider } from '../../src/context/ThemeContext.jsx';
 const server = setupServer(
   http.get('/api/auth/session', () =>
     HttpResponse.json({ authenticated: false, user: null }, { status: 200 })
+  ),
+  http.get('/api/categories', () => HttpResponse.json({ categories: [] }, { status: 200 })),
+  http.get('/api/products', () =>
+    HttpResponse.json(
+      { data: [], pagination: { page: 1, pageSize: 4, totalItems: 0, totalPages: 1 } },
+      { status: 200 }
+    )
   )
 );
 
@@ -226,5 +233,10 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
       'href',
       '/products?view=categories'
     );
+
+    // Third landing section (Phase L1): Live catalog spotlight
+    expect(
+      await screen.findByRole('heading', { level: 2, name: /in the stockroom now/i })
+    ).toBeInTheDocument();
   });
 });

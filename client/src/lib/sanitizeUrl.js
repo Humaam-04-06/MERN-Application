@@ -8,8 +8,9 @@ export function sanitizeNavUrl(rawUrl, { fallback = '#', allowDataImage = false 
     return fallback;
   }
 
+  const slashNormalized = normalized.replace(/\\/g, '/');
   if (
-    normalized.startsWith('/') ||
+    (slashNormalized.startsWith('/') && !slashNormalized.startsWith('//')) ||
     normalized.startsWith('./') ||
     normalized.startsWith('../') ||
     normalized.startsWith('#')
@@ -24,6 +25,33 @@ export function sanitizeNavUrl(rawUrl, { fallback = '#', allowDataImage = false 
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:' || parsed.protocol === 'mailto:') {
+      return trimmed;
+    }
+  } catch {
+    return fallback;
+  }
+
+  return fallback;
+}
+
+export function sanitizeImageUrl(rawUrl, fallback = '') {
+  if (typeof rawUrl !== 'string') return fallback;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return fallback;
+
+  const normalized = trimmed.replace(/[\u0000-\u0020]+/g, '');
+  if (/^(javascript|vbscript|data):/i.test(normalized)) {
+    return fallback;
+  }
+
+  const slashNormalized = normalized.replace(/\\/g, '/');
+  if (slashNormalized.startsWith('/') && !slashNormalized.startsWith('//')) {
+    return trimmed;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:') {
       return trimmed;
     }
   } catch {

@@ -1,4 +1,4 @@
-import { Children, isValidElement, useCallback } from 'react';
+import { Children, isValidElement, useCallback, useEffect, useRef } from 'react';
 import { useInRouterContext, useNavigate } from 'react-router-dom';
 import { cn } from '../../lib/cn.js';
 import { sanitizeNavUrl } from '../../lib/sanitizeUrl.js';
@@ -110,6 +110,7 @@ function RouterAwareButton({
   ...rest
 }) {
   const navigate = inRouter ? useNavigate() : null;
+  const wrapperRef = useRef(null);
 
   const childElement = asChild && isValidElement(children) ? children : null;
   const rawHref = childElement?.props?.to || childElement?.props?.href || rest.href || '';
@@ -118,6 +119,20 @@ function RouterAwareButton({
   const label = extractText(children) || String(rest['aria-label'] || 'Action');
   const needsSubmitProxy = !safeHref && type === 'submit';
   const wrapperProps = getWrapperProps(rest);
+  const ariaPressed = rest['aria-pressed'];
+  const isHighlighted = variant === 'primary' || variant === 'accent';
+
+  useEffect(() => {
+    const inner = wrapperRef.current?.querySelector(
+      'button:not([data-submit-proxy="true"]), a'
+    );
+    if (!inner) return;
+    if (ariaPressed === undefined) {
+      inner.removeAttribute('aria-pressed');
+    } else {
+      inner.setAttribute('aria-pressed', String(ariaPressed));
+    }
+  }, [ariaPressed, isHighlighted, safeHref]);
 
   const handleWrapperClick = useCallback(
     (event) => {
@@ -172,8 +187,6 @@ function RouterAwareButton({
     />
   ) : null;
 
-  const isHighlighted = variant === 'primary' || variant === 'accent';
-
   if (isHighlighted) {
     const dim = VELOUR_DIMENSIONS[size] || VELOUR_DIMENSIONS.md;
     const widthEstimate = Math.max(dim.minWidth, label.length * 10 + 48);
@@ -183,6 +196,7 @@ function RouterAwareButton({
 
     return (
       <span
+        ref={wrapperRef}
         {...wrapperProps}
         className={cn(
           'relative inline-flex shrink-0 items-center justify-center',
@@ -225,6 +239,7 @@ function RouterAwareButton({
 
   return (
     <span
+      ref={wrapperRef}
       {...wrapperProps}
       className={cn(
         'relative inline-flex shrink-0 items-center justify-center',

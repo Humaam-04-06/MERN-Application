@@ -84,13 +84,30 @@ const productSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: '',
+      select: false,
     },
     isActive: {
       type: Boolean,
       default: true,
     },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    toJSON: {
+      transform(_doc, ret) {
+        delete ret.imagePublicId;
+        delete ret.__v;
+        return ret;
+      },
+    },
+    toObject: {
+      transform(_doc, ret) {
+        delete ret.imagePublicId;
+        delete ret.__v;
+        return ret;
+      },
+    },
+  }
 );
 
 productSchema.index({ name: 'text', description: 'text' });

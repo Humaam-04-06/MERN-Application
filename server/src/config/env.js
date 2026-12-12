@@ -43,6 +43,9 @@ const envSchema = z
       .trim()
       .min(1)
       .default('"Smart Inventory" <noreply@smartinventory.local>'),
+    CLOUDINARY_CLOUD_NAME: z.string().trim().default(''),
+    CLOUDINARY_API_KEY: z.string().trim().default(''),
+    CLOUDINARY_API_SECRET: z.string().default(''),
   })
   .superRefine((data, ctx) => {
     if (data.CSRF_SECRET === data.JWT_SECRET) {

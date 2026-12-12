@@ -9,7 +9,7 @@ import { scopeQueryByActor } from '../../src/utils/rls.js';
 
 const TEST_MONGODB_URI =
   process.env.TEST_MONGODB_URI ||
-  'mongodb://127.0.0.1:27017/smart_inventory_test';
+  'mongodb://127.0.0.1:27017/smart_inventory_test_models';
 
 describe('Phase 2 Database Models & RLS Isolation (integration)', () => {
   beforeAll(async () => {

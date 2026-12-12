@@ -11,7 +11,7 @@ import { User } from '../../src/models/User.js';
 
 const TEST_MONGODB_URI =
   process.env.TEST_MONGODB_URI ||
-  'mongodb://127.0.0.1:27017/smart_inventory_test';
+  'mongodb://127.0.0.1:27017/smart_inventory_test_auth';
 
 function createFakeMailer() {
   const sent = [];

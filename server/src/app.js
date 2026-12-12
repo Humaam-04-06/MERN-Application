@@ -1,6 +1,7 @@
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import pinoHttp from 'pino-http';
+import { createImageStorage } from './config/cloudinary.js';
 import { createAuthMiddleware } from './middleware/auth.js';
 import { createCsrfMiddleware } from './middleware/csrf.js';
 import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
@@ -8,12 +9,20 @@ import { createRateLimiters } from './middleware/rateLimiter.js';
 import { sanitizeRequest } from './middleware/sanitize.js';
 import { createSecurityMiddleware } from './middleware/security.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createCategoryRouter } from './modules/categories/category.routes.js';
+import { createProductRouter } from './modules/products/product.routes.js';
 import { createMailer } from './utils/mailer.js';
 
 /**
  * Builds and configures the Express application with security middleware and routes.
  */
-export function createApp({ envConfig, logger, mailer, mountExtraRoutes } = {}) {
+export function createApp({
+  envConfig,
+  logger,
+  mailer,
+  imageStorage,
+  mountExtraRoutes,
+} = {}) {
   const app = express();
   app.disable('x-powered-by');
   if (envConfig.TRUST_PROXY > 0) {
@@ -34,6 +43,7 @@ export function createApp({ envConfig, logger, mailer, mountExtraRoutes } = {}) 
   });
   const authMiddleware = createAuthMiddleware({ envConfig });
   const activeMailer = mailer || createMailer({ envConfig, logger });
+  const activeStorage = imageStorage || createImageStorage(envConfig);
 
   app.use(helmetMiddleware);
   app.use(corsHeaderMiddleware);
@@ -65,6 +75,11 @@ export function createApp({ envConfig, logger, mailer, mountExtraRoutes } = {}) 
       authLimiter,
       authMiddleware,
     })
+  );
+  app.use('/api/categories', createCategoryRouter({ authMiddleware }));
+  app.use(
+    '/api/products',
+    createProductRouter({ authMiddleware, imageStorage: activeStorage, logger })
   );
 
   if (typeof mountExtraRoutes === 'function') {

@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { AppRoutes } from '../../src/App.jsx';
 import { AuthProvider } from '../../src/context/AuthContext.jsx';
 import { CartProvider, useCart } from '../../src/context/CartContext.jsx';
+import { ThemeProvider } from '../../src/context/ThemeContext.jsx';
 
 const server = setupServer(
   http.get('/api/auth/me', () =>
@@ -36,14 +37,16 @@ function renderAppAt(initialPath) {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <CartProvider>
-          <MemoryRouter initialEntries={[initialPath]}>
-            <CartLogoutProbe />
-            <AppRoutes />
-          </MemoryRouter>
-        </CartProvider>
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <CartProvider>
+            <MemoryRouter initialEntries={[initialPath]}>
+              <CartLogoutProbe />
+              <AppRoutes />
+            </MemoryRouter>
+          </CartProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }
@@ -179,5 +182,20 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Login' })).toBeInTheDocument();
     });
+  });
+
+  it('toggles between light and dark mode from the Navbar button', async () => {
+    localStorage.clear();
+    renderAppAt('/');
+
+    const themeBtn = await screen.findByRole('button', { name: /switch to dark mode/i });
+    expect(themeBtn).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(themeBtn);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(screen.getByRole('button', { name: /switch to light mode/i })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
   });
 });

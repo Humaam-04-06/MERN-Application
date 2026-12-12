@@ -1,8 +1,12 @@
+import { useContext } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Toaster } from 'sonner';
+import { ThemeContext } from '../../context/ThemeContext.jsx';
 import { Navbar } from './Navbar.jsx';
 
 export function AppLayout() {
+  const themeCtx = useContext(ThemeContext);
+  const toastTheme = themeCtx?.theme ?? 'light';
   return (
     <div className="flex min-h-screen flex-col bg-bg text-ink">
       <a
@@ -27,7 +31,7 @@ export function AppLayout() {
         </div>
       </footer>
 
-      <Toaster richColors position="top-right" />
+      <Toaster richColors position="top-right" theme={toastTheme} />
     </div>
   );
 }

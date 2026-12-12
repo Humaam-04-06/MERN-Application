@@ -19,13 +19,19 @@
   height: var(--cn-bar);
   border-radius: var(--cn-radius);
   overflow: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   background: var(--cn-panel);
   box-shadow: var(--cn-shadow);
   -webkit-backdrop-filter: var(--cn-blur);
   backdrop-filter: var(--cn-blur);
 }
 
-.card-nav[data-open] .card-nav__panel {
+.card-nav__panel::-webkit-scrollbar {
+  display: none;
+}
+
+.card-nav[data-narrow][data-open] .card-nav__panel {
   max-height: calc(100dvh - 1.5rem);
   overflow-y: auto;
 }

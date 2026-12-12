@@ -1,6 +1,8 @@
-/* Hallmark · v2.0.0 | Theme Tokens: Coolors 5-Color Palette + Akaya Kanadaka */
+/* Hallmark · v2.0.0 | Theme Tokens: Coolors 5-Color Palette (Light & Dark) + Akaya Kanadaka */
 
 :root {
+  color-scheme: light;
+
   /* === Core Brand Palette (Edit these 5 variables to re-theme the whole app) === */
   --palette-peach-glow: #F3B391;
   --palette-desert-sand: #F6D4BA;
@@ -17,7 +19,7 @@
   --palette-danger: #B42318;
   --palette-danger-soft: #FEE4E2;
 
-  /* === Semantic Tokens === */
+  /* === Semantic Tokens (Light Default) === */
   --color-bg: var(--palette-cornsilk);
   --color-surface: var(--palette-surface);
   --color-surface-muted: var(--palette-desert-sand);
@@ -33,6 +35,16 @@
   --color-danger: var(--palette-danger);
   --color-danger-soft: var(--palette-danger-soft);
 
+  /* === Nav Card Surfaces (Light) === */
+  --nav-card-1-bg: var(--palette-desert-sand);
+  --nav-card-1-ink: var(--palette-ink);
+  --nav-card-2-bg: var(--palette-cornsilk);
+  --nav-card-2-ink: var(--palette-ink);
+  --nav-card-3-bg: var(--palette-olive-leaf);
+  --nav-card-3-ink: var(--palette-cornsilk);
+  --nav-card-session-bg: var(--palette-peach-glow);
+  --nav-card-session-ink: var(--palette-ink);
+
   /* === Typography Tokens === */
   --font-display: 'Akaya Kanadaka', system-ui, sans-serif;
   --font-body: 'Akaya Kanadaka', system-ui, sans-serif;
@@ -41,4 +53,33 @@
   --radius-sm: 0.375rem;
   --radius-md: 0.625rem;
   --radius-lg: 0.875rem;
+}
+
+:root[data-theme="dark"],
+.dark {
+  color-scheme: dark;
+
+  --color-bg: #141D0F;
+  --color-surface: #1D2B14;
+  --color-surface-muted: #293C1E;
+  --color-surface-accent: var(--palette-olive-leaf);
+  --color-primary: var(--palette-peach-glow);
+  --color-primary-hover: var(--palette-desert-sand);
+  --color-primary-ink: var(--palette-ink);
+  --color-accent: var(--palette-sunbeam);
+  --color-accent-ink: var(--palette-ink);
+  --color-ink: var(--palette-cornsilk);
+  --color-ink-muted: var(--palette-desert-sand);
+  --color-border: #3D572D;
+  --color-danger: #FCA5A5;
+  --color-danger-soft: #451A1A;
+
+  --nav-card-1-bg: #25381B;
+  --nav-card-1-ink: var(--palette-cornsilk);
+  --nav-card-2-bg: #1D2B14;
+  --nav-card-2-ink: var(--palette-cornsilk);
+  --nav-card-3-bg: var(--palette-olive-leaf);
+  --nav-card-3-ink: var(--palette-cornsilk);
+  --nav-card-session-bg: #354D27;
+  --nav-card-session-ink: var(--palette-cornsilk);
 }

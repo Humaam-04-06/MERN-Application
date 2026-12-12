@@ -3,6 +3,8 @@
 @import "./styles/tokens.css";
 @import "./styles/base.css";
 
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
 @theme inline {
   --color-bg: var(--color-bg);
   --color-surface: var(--color-surface);

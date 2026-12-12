@@ -1,9 +1,10 @@
-import { Package, User } from 'lucide-react';
-import { useCallback, useMemo } from 'react';
+import { Moon, Package, Sun, User } from 'lucide-react';
+import { useCallback, useContext, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useCart } from '../../context/CartContext.jsx';
+import { ThemeContext } from '../../context/ThemeContext.jsx';
 import CardNav, { sanitizeNavUrl } from '../ui/CardNav.jsx';
 
 function RouterLink({ href, ...props }) {
@@ -17,6 +18,9 @@ function RouterLink({ href, ...props }) {
 export function Navbar() {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
   const { totalItems } = useCart();
+  const themeCtx = useContext(ThemeContext);
+  const isDark = themeCtx?.isDark ?? false;
+  const toggleTheme = themeCtx?.toggleTheme ?? (() => {});
 
   const handleLogout = useCallback(async () => {
     try {
@@ -31,8 +35,8 @@ export function Navbar() {
     const storefrontCard = {
       label: 'Storefront',
       description: 'Browse catalog and stock availability.',
-      bgColor: 'var(--palette-desert-sand)',
-      textColor: 'var(--palette-ink)',
+      bgColor: 'var(--nav-card-1-bg)',
+      textColor: 'var(--nav-card-1-ink)',
       links: [
         { label: 'Home', href: '/' },
         { label: 'Products', href: '/products' },
@@ -46,8 +50,8 @@ export function Navbar() {
         {
           label: 'Account',
           description: 'Track customer orders and saved details.',
-          bgColor: 'var(--palette-cornsilk)',
-          textColor: 'var(--palette-ink)',
+          bgColor: 'var(--nav-card-2-bg)',
+          textColor: 'var(--nav-card-2-ink)',
           links: [
             { label: 'Sign In', href: '/login' },
             { label: 'Register', href: '/register' },
@@ -56,8 +60,8 @@ export function Navbar() {
         {
           label: 'Support',
           description: 'Account verification and password recovery.',
-          bgColor: 'var(--palette-olive-leaf)',
-          textColor: 'var(--palette-cornsilk)',
+          bgColor: 'var(--nav-card-3-bg)',
+          textColor: 'var(--nav-card-3-ink)',
           links: [
             { label: 'Reset Password', href: '/forgot-password' },
             { label: 'Verify Email', href: '/verify-email' },
@@ -69,8 +73,8 @@ export function Navbar() {
     const accountCard = {
       label: 'My Workspace',
       description: `Signed in as ${user?.name || 'Customer'}`,
-      bgColor: 'var(--palette-cornsilk)',
-      textColor: 'var(--palette-ink)',
+      bgColor: 'var(--nav-card-2-bg)',
+      textColor: 'var(--nav-card-2-ink)',
       links: [
         { label: 'Dashboard', href: '/dashboard' },
         { label: 'Order History', href: '/orders' },
@@ -85,8 +89,8 @@ export function Navbar() {
         {
           label: 'Admin Console',
           description: 'Manage inventory, categories, orders, and users.',
-          bgColor: 'var(--palette-olive-leaf)',
-          textColor: 'var(--palette-cornsilk)',
+          bgColor: 'var(--nav-card-3-bg)',
+          textColor: 'var(--nav-card-3-ink)',
           links: [
             { label: 'Admin Dashboard', href: '/admin' },
             { label: 'Manage Products', href: '/admin/products' },
@@ -103,8 +107,8 @@ export function Navbar() {
       {
         label: 'Session',
         description: 'Checkout items or end your active session.',
-        bgColor: 'var(--palette-peach-glow)',
-        textColor: 'var(--palette-ink)',
+        bgColor: 'var(--nav-card-session-bg)',
+        textColor: 'var(--nav-card-session-ink)',
         links: [
           { label: `Shopping Cart (${totalItems})`, href: '/cart' },
           { label: 'Account Security', href: '/profile' },
@@ -127,16 +131,32 @@ export function Navbar() {
     };
   }, [isAuthenticated, totalItems]);
 
-  const userBadge =
-    isAuthenticated && user?.name ? (
-      <span
-        data-testid="navbar-user-badge"
-        className="inline-flex max-w-36 items-center gap-1.5 truncate rounded-full border border-border bg-surface-muted px-2.5 py-1 text-xs text-ink"
+  const rightSlot = (
+    <>
+      {isAuthenticated && user?.name && (
+        <span
+          data-testid="navbar-user-badge"
+          className="hidden min-[440px]:inline-flex max-w-28 sm:max-w-36 items-center gap-1.5 truncate rounded-full border border-border bg-surface-muted px-2.5 py-1 text-xs text-ink"
+        >
+          <User className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <span className="truncate">{user.name}</span>
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={toggleTheme}
+        aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+        aria-pressed={isDark}
+        className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[calc(var(--cn-radius)-var(--cn-inset))] border border-border bg-surface text-ink transition-colors hover:bg-surface-muted"
       >
-        <User className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-        <span className="truncate">{user.name}</span>
-      </span>
-    ) : null;
+        {isDark ? (
+          <Sun className="h-4 w-4 text-accent" aria-hidden="true" />
+        ) : (
+          <Moon className="h-4 w-4 text-primary" aria-hidden="true" />
+        )}
+      </button>
+    </>
+  );
 
   return (
     <header className="sticky top-0 z-40 px-4 pt-3 sm:px-6">
@@ -151,8 +171,8 @@ export function Navbar() {
         logoHref="/"
         items={items}
         cta={cta}
-        rightSlot={userBadge}
-        theme="brand"
+        rightSlot={rightSlot}
+        theme={isDark ? 'dark' : 'brand'}
         surface="glass"
         openOn="click"
         cardEffect="rise"

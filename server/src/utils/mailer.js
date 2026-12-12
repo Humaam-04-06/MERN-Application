@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import {
+  buildMfaOtpEmail,
   buildOrderConfirmationEmail,
   buildOrderStatusUpdateEmail,
   buildPasswordChangedEmail,
@@ -111,5 +112,8 @@ export function createMailer({ transport, envConfig, from, logger }) {
         to,
         buildOrderStatusUpdateEmail({ name, orderNumber, status, note })
       ),
+
+    sendMfaOtpEmail: ({ to, name, otp }) =>
+      deliver('user.mfa_otp', to, buildMfaOtpEmail({ name, otp })),
   };
 }

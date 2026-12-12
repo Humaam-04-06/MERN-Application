@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { createApp } from './app.js';
+import { connectDatabase, disconnectDatabase } from './config/db.js';
 import { parseEnv } from './config/env.js';
 import { createLogger } from './config/logger.js';
 
@@ -7,6 +8,9 @@ const envConfig = parseEnv(process.env);
 const logger = createLogger({
   level: envConfig.NODE_ENV === 'production' ? 'info' : 'debug',
 });
+
+await connectDatabase(envConfig.MONGODB_URI);
+logger.info('Connected to MongoDB');
 
 const app = createApp({ envConfig, logger });
 
@@ -18,9 +22,12 @@ server.requestTimeout = 30_000;
 server.headersTimeout = 15_000;
 server.keepAliveTimeout = 5_000;
 
-function shutdown(signal, exitCode = 0) {
+async function shutdown(signal, exitCode = 0) {
   logger.info({ signal }, 'Shutting down server gracefully');
-  server.close(() => process.exit(exitCode));
+  server.close(async () => {
+    await disconnectDatabase();
+    process.exit(exitCode);
+  });
 }
 
 process.on('SIGINT', () => shutdown('SIGINT', 0));

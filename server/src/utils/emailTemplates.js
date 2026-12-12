@@ -220,3 +220,22 @@ export function buildOrderStatusUpdateEmail({
     text: `Hi ${plainName},\n\nYour order ${plainOrder} is now ${plainStatus}.${textNote}`,
   };
 }
+
+export function buildMfaOtpEmail({ name, otp }) {
+  const safeName = escapeHtml(name);
+  const plainName = sanitizePlainText(name);
+  const safeOtp = escapeHtml(otp);
+  const plainOtp = sanitizePlainText(otp);
+
+  return {
+    subject: sanitizeEmailHeader('Your Smart Inventory Login Verification Code'),
+    html: wrapHtmlLayout(
+      'Two-Factor Verification Code',
+      `<p>Hi ${safeName},</p>
+       <p>Use this 6-digit code to finish signing in (expires in 10 minutes):</p>
+       <p style="font-size:24px;font-weight:700;letter-spacing:4px;">${safeOtp}</p>
+       <p>If you did not try to sign in, change your password immediately.</p>`
+    ),
+    text: `Hi ${plainName},\n\nYour 6-digit login code is: ${plainOtp} (expires in 10 minutes).`,
+  };
+}

@@ -1,16 +1,19 @@
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import pinoHttp from 'pino-http';
+import { createAuthMiddleware } from './middleware/auth.js';
 import { createCsrfMiddleware } from './middleware/csrf.js';
 import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createRateLimiters } from './middleware/rateLimiter.js';
 import { sanitizeRequest } from './middleware/sanitize.js';
 import { createSecurityMiddleware } from './middleware/security.js';
+import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createMailer } from './utils/mailer.js';
 
 /**
  * Builds and configures the Express application with security middleware and routes.
  */
-export function createApp({ envConfig, logger, mountExtraRoutes } = {}) {
+export function createApp({ envConfig, logger, mailer, mountExtraRoutes } = {}) {
   const app = express();
   app.disable('x-powered-by');
   if (envConfig.TRUST_PROXY > 0) {
@@ -24,11 +27,13 @@ export function createApp({ envConfig, logger, mountExtraRoutes } = {}) {
     corsRejectDisallowed,
     hppMiddleware,
   } = createSecurityMiddleware(envConfig);
-  const { generalLimiter } = createRateLimiters(envConfig);
+  const { generalLimiter, authLimiter } = createRateLimiters(envConfig);
   const { issueCsrfToken, verifyCsrf } = createCsrfMiddleware({
     secret: envConfig.CSRF_SECRET,
     isProd,
   });
+  const authMiddleware = createAuthMiddleware({ envConfig });
+  const activeMailer = mailer || createMailer({ envConfig, logger });
 
   app.use(helmetMiddleware);
   app.use(corsHeaderMiddleware);
@@ -52,8 +57,18 @@ export function createApp({ envConfig, logger, mountExtraRoutes } = {}) {
   app.get('/api/csrf-token', issueCsrfToken);
   app.use('/api', verifyCsrf);
 
+  app.use(
+    '/api/auth',
+    createAuthRouter({
+      envConfig,
+      mailer: activeMailer,
+      authLimiter,
+      authMiddleware,
+    })
+  );
+
   if (typeof mountExtraRoutes === 'function') {
-    mountExtraRoutes(app);
+    mountExtraRoutes(app, { authMiddleware, authLimiter, mailer: activeMailer });
   }
 
   app.use(notFoundHandler);

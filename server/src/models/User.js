@@ -10,6 +10,7 @@ const SENSITIVE_FIELDS = [
   'mfaOtpExpires',
   'mfaOtpAttempts',
   'mfaTotpSecret',
+  'mfaLastTotpStep',
   '__v',
 ];
 
@@ -78,6 +79,7 @@ const userSchema = new mongoose.Schema(
     mfaOtpExpires: { type: Date, select: false },
     mfaOtpAttempts: { type: Number, default: 0, select: false },
     mfaTotpSecret: { type: String, select: false },
+    mfaLastTotpStep: { type: Number, default: -1, select: false },
     tokenVersion: { type: Number, default: 0 },
   },
   {

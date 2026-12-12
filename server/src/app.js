@@ -8,10 +8,12 @@ import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.j
 import { createRateLimiters } from './middleware/rateLimiter.js';
 import { sanitizeRequest } from './middleware/sanitize.js';
 import { createSecurityMiddleware } from './middleware/security.js';
+import { createAdminRouter } from './modules/admin/admin.routes.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createCategoryRouter } from './modules/categories/category.routes.js';
 import { createOrderRouter } from './modules/orders/order.routes.js';
 import { createProductRouter } from './modules/products/product.routes.js';
+import { createUserRouter } from './modules/users/user.routes.js';
 import { createMailer } from './utils/mailer.js';
 
 /**
@@ -86,6 +88,17 @@ export function createApp({
     '/api/orders',
     createOrderRouter({ authMiddleware, mailer: activeMailer, logger })
   );
+  app.use(
+    '/api/users',
+    createUserRouter({
+      envConfig,
+      mailer: activeMailer,
+      logger,
+      authLimiter,
+      authMiddleware,
+    })
+  );
+  app.use('/api/admin', createAdminRouter({ authMiddleware, authLimiter }));
 
   if (typeof mountExtraRoutes === 'function') {
     mountExtraRoutes(app, { authMiddleware, authLimiter, mailer: activeMailer });

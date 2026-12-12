@@ -15,7 +15,7 @@ function RouterLink({ href, ...props }) {
   return <Link to={safeHref} {...props} />;
 }
 
-export function Navbar() {
+export function Navbar({ floating = false }) {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
   const { totalItems } = useCart();
   const themeCtx = useContext(ThemeContext);
@@ -159,15 +159,21 @@ export function Navbar() {
   );
 
   return (
-    <header className="sticky top-0 z-40 px-4 pt-3 sm:px-6">
+    <header
+      className={
+        floating
+          ? 'fixed top-0 right-0 left-0 z-40 px-4 pt-3 sm:px-6'
+          : 'sticky top-0 z-40 px-4 pt-3 sm:px-6'
+      }
+    >
       <CardNav
         logo={
           <span className="inline-flex items-center gap-2 text-2xl font-normal text-primary">
             <Package className="h-5 w-5" aria-hidden="true" />
-            <span>SmartStock</span>
+            <span>STOW</span>
           </span>
         }
-        logoAlt="SmartStock Home"
+        logoAlt="STOW Home"
         logoHref="/"
         items={items}
         cta={cta}

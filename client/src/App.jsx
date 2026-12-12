@@ -1,4 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { AdminRoute } from './components/layout/AdminRoute.jsx';
 import { AppLayout } from './components/layout/AppLayout.jsx';
@@ -8,6 +9,10 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import { CartProvider } from './context/CartContext.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import { queryClient } from './lib/queryClient.js';
+
+const HomePage = lazy(() =>
+  import('./pages/HomePage.jsx').then((m) => ({ default: m.HomePage }))
+);
 
 function PagePlaceholder({ title }) {
   return (
@@ -36,9 +41,10 @@ function NotFoundPage() {
 
 export function AppRoutes() {
   return (
-    <Routes>
-      <Route element={<AppLayout />}>
-        <Route path="/" element={<PagePlaceholder title="Storefront Home" />} />
+    <Suspense fallback={<div className="min-h-screen bg-bg" />}>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route path="/" element={<HomePage />} />
         <Route path="/products" element={<PagePlaceholder title="Product Catalog" />} />
         <Route path="/products/:id" element={<PagePlaceholder title="Product Details" />} />
         <Route path="/register" element={<PagePlaceholder title="Register" />} />
@@ -66,6 +72,7 @@ export function AppRoutes() {
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
+    </Suspense>
   );
 }
 

@@ -1,5 +1,5 @@
-import { useContext } from 'react';
-import { Outlet } from 'react-router-dom';
+import { useContext, useEffect } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { ThemeContext } from '../../context/ThemeContext.jsx';
 import { Navbar } from './Navbar.jsx';
@@ -7,6 +7,13 @@ import { Navbar } from './Navbar.jsx';
 export function AppLayout() {
   const themeCtx = useContext(ThemeContext);
   const toastTheme = themeCtx?.theme ?? 'light';
+  const { pathname } = useLocation();
+  const isFullBleed = pathname === '/';
+
+  useEffect(() => {
+    window.scrollTo?.(0, 0);
+  }, [pathname]);
+
   return (
     <div className="flex min-h-screen flex-col bg-bg text-ink">
       <a
@@ -16,16 +23,23 @@ export function AppLayout() {
         Skip to main content
       </a>
 
-      <Navbar />
+      <Navbar floating={isFullBleed} />
 
-      <main id="main-content" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+      <main
+        id="main-content"
+        className={
+          isFullBleed
+            ? 'w-full flex-1'
+            : 'mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6'
+        }
+      >
         <Outlet />
       </main>
 
       <footer className="border-t border-border bg-surface-muted/60">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-5 text-sm text-ink-muted sm:flex-row sm:px-6">
           <span className="font-display text-base text-ink">
-            SmartStock Inventory &amp; Orders
+            STOW Inventory &amp; Orders
           </span>
           <span>MERN Stack Order &amp; Inventory Platform</span>
         </div>

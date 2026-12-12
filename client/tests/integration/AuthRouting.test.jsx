@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../src/App.jsx';
 import { AuthProvider } from '../../src/context/AuthContext.jsx';
 import { CartProvider, useCart } from '../../src/context/CartContext.jsx';
@@ -197,5 +197,16 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
       'aria-pressed',
       'true'
     );
+  });
+
+  it('renders the full-bleed STOW Hero section on / without adding a duplicate navbar', async () => {
+    const scrollSpy = vi.spyOn(window, 'scrollTo');
+    renderAppAt('/');
+
+    expect(await screen.findByRole('heading', { level: 1, name: /stow/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('navigation')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: /browse catalog/i })).toHaveAttribute('href', '/products');
+    expect(screen.getByRole('main')).not.toHaveClass('max-w-7xl');
+    expect(scrollSpy).toHaveBeenCalledWith(0, 0);
   });
 });

@@ -148,5 +148,6 @@ describe('CardNav (unit)', () => {
     );
 
     expect(container.querySelectorAll('.card-nav__card')).toHaveLength(1);
+    expect(container.querySelector('.card-nav__panel')).toHaveAttribute('data-lenis-prevent');
   });
 });

@@ -473,7 +473,7 @@ const CardNav = ({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
-      <nav ref={panelRef} className={PANEL} aria-label={ariaLabel}>
+      <nav ref={panelRef} className={PANEL} aria-label={ariaLabel} data-lenis-prevent="">
         <div ref={barRef} className={BAR}>
           <button
             ref={menuRef}

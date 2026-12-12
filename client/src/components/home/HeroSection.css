@@ -1,0 +1,278 @@
+/* Hallmark · v2.0.0 | STOW Full-Bleed Scroll Pill Hero (Coolors Tokens + Akaya Kanadaka) */
+
+.hero-scroll-track {
+  position: relative;
+  width: 100%;
+  height: 240vh;
+  height: 240dvh;
+  background: var(--color-surface);
+}
+
+.hero-stage {
+  --fs: clamp(3.4rem, min(19.6vh, 13.2vw), 11.5rem);
+  --pill-height: 1.81em;
+  --pill-width: 3.62em;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  padding: 5.5rem clamp(1.25rem, 3.5vw, 3.5rem) clamp(1.5rem, 3.5vh, 2.5rem);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.hero-paper {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(
+    135deg,
+    var(--color-bg) 0%,
+    var(--color-surface) 48%,
+    color-mix(in srgb, var(--color-surface-muted) 42%, var(--color-bg)) 100%
+  );
+  pointer-events: none;
+}
+
+.hero-waves {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.hero-waves path {
+  fill: none;
+  stroke: var(--color-surface-accent);
+  stroke-linecap: round;
+}
+
+.hero-waves path.wave-soft {
+  stroke: var(--color-surface-muted);
+}
+
+.hero-waves path.wave-ink {
+  stroke: var(--color-border);
+}
+
+.hero-center {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero-wordmark {
+  font-size: var(--fs);
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 0.85;
+  color: var(--color-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.085em;
+  margin: 0;
+  user-select: none;
+}
+
+.hero-letters {
+  display: inline-block;
+  line-height: 0.85;
+  flex-shrink: 0;
+}
+
+.hero-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--pill-width);
+  height: var(--pill-height);
+  border-radius: 9999px;
+  overflow: hidden;
+  background: linear-gradient(
+    135deg,
+    var(--palette-desert-sand) 0%,
+    var(--palette-peach-glow) 55%,
+    var(--palette-olive-leaf) 100%
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--color-border) 70%, transparent),
+    0 18px 42px -22px color-mix(in srgb, var(--color-ink) 36%, transparent);
+}
+
+.hero-pill-media {
+  position: relative;
+  width: max(100%, 4.2em);
+  height: 100%;
+  flex-shrink: 0;
+}
+
+.hero-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  opacity: 1;
+  display: block;
+}
+
+[data-theme="dark"] .hero-image {
+  filter: brightness(0.92) contrast(1.04);
+}
+
+.hero-hairline {
+  position: absolute;
+  inset: 0;
+  background: var(--color-ink-muted);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hero-scroll-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 2rem;
+  z-index: 2;
+  transform: translateX(-50%);
+  font-size: 0.9rem;
+  color: var(--color-ink-muted);
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
+.hero-footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 2.5vw, 2.25rem);
+  padding-top: 0.5rem;
+}
+
+.hero-copy {
+  margin: 0;
+  max-width: 24rem;
+  font-size: clamp(0.875rem, 0.068 * var(--fs), 1.05rem);
+  line-height: 1.48;
+  color: var(--color-ink-muted);
+}
+
+.hero-copy::first-letter {
+  float: left;
+  font-family: var(--font-display);
+  font-size: 2.35em;
+  font-weight: 700;
+  line-height: 0.85;
+  padding-right: 0.14em;
+  padding-top: 0.06em;
+  color: var(--color-primary);
+}
+
+.hero-rule {
+  flex: 1 1 auto;
+  min-width: 2rem;
+  height: 1px;
+  background: var(--color-border);
+  transform-origin: center center;
+}
+
+.hero-pill-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 1.4rem;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--color-primary);
+  color: var(--color-primary-ink);
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.hero-pill-btn:hover {
+  background: var(--color-primary-hover);
+}
+
+.hero-pill-btn:active {
+  transform: scale(0.97);
+}
+
+@media (max-width: 720px) {
+  .hero-stage {
+    --fs: clamp(3rem, min(34vw, 16.5vh), 6.5rem);
+    padding: 5.25rem 20px 1.5rem;
+  }
+
+  .hero-wordmark {
+    flex-direction: column;
+    gap: 0.1em;
+  }
+
+  .hero-pill {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 1.85 / 1;
+  }
+
+  .hero-pill-media {
+    width: 100%;
+    height: 100%;
+  }
+
+  .hero-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+  }
+
+  .hero-copy {
+    max-width: 100%;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  .hero-rule {
+    width: 100%;
+  }
+
+  .hero-pill-btn {
+    width: 100%;
+    min-height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-scroll-track {
+    height: auto;
+  }
+
+  .hero-scroll-hint {
+    display: none;
+  }
+
+  .hero-pill-btn {
+    transition: none;
+  }
+}

@@ -1,46 +1,264 @@
-import { Slot } from '@radix-ui/react-slot';
-import { cva } from 'class-variance-authority';
+import { Children, isValidElement, useCallback } from 'react';
+import { useInRouterContext, useNavigate } from 'react-router-dom';
 import { cn } from '../../lib/cn.js';
+import { sanitizeNavUrl } from '../../lib/sanitizeUrl.js';
+import RadialRevealButton from '../originkit/ui/radial-reveal-button.tsx';
+import VelourBolster from '../originkit/ui/velour-bolster.tsx';
 
-const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 rounded-[var(--radius-md)] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
-  {
-    variants: {
-      variant: {
-        primary: 'bg-primary text-primary-ink hover:bg-primary-hover',
-        accent: 'bg-accent text-accent-ink hover:brightness-95',
-        secondary: 'bg-surface-muted text-ink hover:bg-surface-accent',
-        outline: 'border border-border bg-surface text-ink hover:bg-surface-muted',
-        ghost: 'text-ink hover:bg-surface-muted',
-        danger: 'bg-danger text-white hover:brightness-95',
-      },
-      size: {
-        sm: 'h-9 px-3 text-sm',
-        md: 'h-10 px-4 text-base',
-        lg: 'h-12 px-6 text-lg',
-      },
-    },
-    defaultVariants: {
-      variant: 'primary',
-      size: 'md',
-    },
+function extractText(node) {
+  if (typeof node === 'string' || typeof node === 'number') {
+    return String(node);
   }
-);
+  if (Array.isArray(node)) {
+    return node.map(extractText).join(' ').trim();
+  }
+  if (isValidElement(node)) {
+    return extractText(node.props?.children);
+  }
+  return '';
+}
 
-export function Button({
+const VELOUR_DIMENSIONS = {
+  sm: { minWidth: 118, height: 38, buttonHeight: 600, radius: 300, fontSize: 14, baseWidth: 2050 },
+  md: { minWidth: 148, height: 44, buttonHeight: 620, radius: 310, fontSize: 15, baseWidth: 2250 },
+  lg: { minWidth: 184, height: 50, buttonHeight: 640, radius: 320, fontSize: 16, baseWidth: 2450 },
+};
+
+const RADIAL_SIZE = {
+  sm: { padding: '7px 14px', fontSize: 14 },
+  md: { padding: '9px 18px', fontSize: 15 },
+  lg: { padding: '12px 24px', fontSize: 16 },
+};
+
+const RADIAL_VARIANTS = {
+  secondary: {
+    colors: {
+      fill: 'var(--color-surface-muted)',
+      textColor: 'var(--color-ink)',
+      hoverFill: 'var(--color-surface-accent)',
+      hoverTextColor: 'var(--color-ink)',
+    },
+    border: { borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--color-border)' },
+  },
+  outline: {
+    colors: {
+      fill: 'var(--color-surface)',
+      textColor: 'var(--color-ink)',
+      hoverFill: 'var(--color-surface-muted)',
+      hoverTextColor: 'var(--color-ink)',
+    },
+    border: { borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--color-border)' },
+  },
+  ghost: {
+    colors: {
+      fill: 'transparent',
+      textColor: 'var(--color-ink)',
+      hoverFill: 'var(--color-surface-muted)',
+      hoverTextColor: 'var(--color-ink)',
+    },
+    border: { borderWidth: 0, borderStyle: 'solid', borderColor: 'transparent' },
+  },
+  danger: {
+    colors: {
+      fill: 'var(--color-danger)',
+      textColor: '#ffffff',
+      hoverFill: 'var(--color-danger-soft)',
+      hoverTextColor: 'var(--color-danger)',
+    },
+    border: { borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--color-danger)' },
+  },
+};
+
+const HIDDEN_SUBMIT_STYLE = {
+  position: 'absolute',
+  width: 0,
+  height: 0,
+  opacity: 0,
+  padding: 0,
+  margin: 0,
+  border: 0,
+  overflow: 'hidden',
+  pointerEvents: 'none',
+};
+
+function getWrapperProps(rest) {
+  const wrapperProps = {};
+  for (const [key, value] of Object.entries(rest)) {
+    if (
+      key === 'id' ||
+      key === 'title' ||
+      key === 'aria-describedby' ||
+      key.startsWith('data-')
+    ) {
+      wrapperProps[key] = value;
+    }
+  }
+  return wrapperProps;
+}
+
+function RouterAwareButton({
   className,
-  variant,
-  size,
+  variant = 'primary',
+  size = 'md',
   asChild = false,
   type = 'button',
-  ...props
+  disabled = false,
+  onClick,
+  children,
+  style,
+  inRouter,
+  ...rest
 }) {
-  const Comp = asChild ? Slot : 'button';
-  return (
-    <Comp
-      type={asChild ? undefined : type}
-      className={cn(buttonVariants({ variant, size }), className)}
-      {...props}
-    />
+  const navigate = inRouter ? useNavigate() : null;
+
+  const childElement = asChild && isValidElement(children) ? children : null;
+  const rawHref = childElement?.props?.to || childElement?.props?.href || rest.href || '';
+  const safeHref = rawHref ? sanitizeNavUrl(String(rawHref)) : '';
+  const isInternalLink = Boolean(safeHref && safeHref.startsWith('/') && !safeHref.startsWith('//'));
+  const label = extractText(children) || String(rest['aria-label'] || 'Action');
+  const needsSubmitProxy = !safeHref && type === 'submit';
+  const wrapperProps = getWrapperProps(rest);
+
+  const handleWrapperClick = useCallback(
+    (event) => {
+      if (event.target instanceof Element && event.target.getAttribute('data-submit-proxy') === 'true') {
+        return;
+      }
+      if (disabled) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      childElement?.props?.onClick?.(event);
+      onClick?.(event);
+
+      if (event.defaultPrevented) return;
+
+      const isModifiedClick =
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        (typeof event.button === 'number' && event.button !== 0);
+
+      if (isInternalLink && navigate && !isModifiedClick) {
+        event.preventDefault();
+        navigate(safeHref);
+        return;
+      }
+
+      if (needsSubmitProxy) {
+        const form = event.currentTarget.closest('form');
+        if (form) {
+          if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+          } else {
+            form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+          }
+        }
+      }
+    },
+    [disabled, childElement, onClick, isInternalLink, navigate, safeHref, needsSubmitProxy]
   );
+
+  const submitProxy = needsSubmitProxy ? (
+    <button
+      type="submit"
+      data-submit-proxy="true"
+      tabIndex={-1}
+      aria-hidden="true"
+      disabled={disabled}
+      style={HIDDEN_SUBMIT_STYLE}
+    />
+  ) : null;
+
+  const isHighlighted = variant === 'primary' || variant === 'accent';
+
+  if (isHighlighted) {
+    const dim = VELOUR_DIMENSIONS[size] || VELOUR_DIMENSIONS.md;
+    const widthEstimate = Math.max(dim.minWidth, label.length * 10 + 48);
+    const buttonWidth = Math.max(dim.baseWidth, Math.round((widthEstimate / dim.height) * dim.buttonHeight));
+    const fabric = variant === 'accent' ? 'var(--color-accent)' : 'var(--color-primary)';
+    const textColor = variant === 'accent' ? 'var(--color-accent-ink)' : 'var(--color-primary-ink)';
+
+    return (
+      <span
+        {...wrapperProps}
+        className={cn(
+          'relative inline-flex shrink-0 items-center justify-center',
+          disabled && 'pointer-events-none opacity-50',
+          className
+        )}
+        aria-disabled={disabled || undefined}
+        style={{ width: widthEstimate, height: dim.height, ...style }}
+        onClick={handleWrapperClick}
+      >
+        <VelourBolster
+          text={label}
+          link={safeHref}
+          background="transparent"
+          fabric={fabric}
+          textColor={textColor}
+          buttonWidth={buttonWidth}
+          buttonHeight={dim.buttonHeight}
+          radius={dim.radius}
+          font={{
+            fontFamily: 'Akaya Kanadaka, system-ui, sans-serif',
+            fontWeight: 400,
+            fontSize: Math.round(dim.fontSize * 12),
+          }}
+          style={{
+            width: '100%',
+            height: '100%',
+            aspectRatio: 'auto',
+            overflow: 'visible',
+          }}
+        />
+        {submitProxy}
+      </span>
+    );
+  }
+
+  const normalSpec = RADIAL_VARIANTS[variant] || RADIAL_VARIANTS.secondary;
+  const sizeSpec = RADIAL_SIZE[size] || RADIAL_SIZE.md;
+  const isExternal = Boolean(safeHref && /^https?:\/\//i.test(safeHref));
+
+  return (
+    <span
+      {...wrapperProps}
+      className={cn(
+        'relative inline-flex shrink-0 items-center justify-center',
+        disabled && 'pointer-events-none opacity-50',
+        className
+      )}
+      aria-disabled={disabled || undefined}
+      onClick={handleWrapperClick}
+    >
+      <RadialRevealButton
+        label={label}
+        link={safeHref}
+        newTab={isExternal}
+        rounded={100}
+        padding={sizeSpec.padding}
+        colors={normalSpec.colors}
+        border={normalSpec.border}
+        font={{
+          fontFamily: 'var(--font-body)',
+          fontWeight: 600,
+          fontSize: sizeSpec.fontSize,
+          lineHeight: '1.25em',
+        }}
+        style={{
+          pointerEvents: disabled ? 'none' : 'auto',
+          ...style,
+        }}
+      />
+      {submitProxy}
+    </span>
+  );
+}
+
+export function Button(props) {
+  const inRouter = useInRouterContext();
+  return <RouterAwareButton {...props} inRouter={inRouter} />;
 }

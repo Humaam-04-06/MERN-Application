@@ -4,6 +4,7 @@ import Lenis from 'lenis';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import heroStowArtwork from '../../assets/hero-stow.jpg';
+import { Button } from '../ui/Button.jsx';
 import './HeroSection.css';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -218,9 +219,9 @@ export function HeroSection() {
 
           <div ref={ruleRef} className="hero-rule" aria-hidden="true" />
 
-          <Link to="/products" className="hero-pill-btn">
-            Browse Catalog
-          </Link>
+          <Button asChild variant="primary" size="lg">
+            <Link to="/products">Browse Catalog</Link>
+          </Button>
         </footer>
       </section>
     </div>

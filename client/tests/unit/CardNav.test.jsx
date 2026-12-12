@@ -150,4 +150,26 @@ describe('CardNav (unit)', () => {
     expect(container.querySelectorAll('.card-nav__card')).toHaveLength(1);
     expect(container.querySelector('.card-nav__panel')).toHaveAttribute('data-lenis-prevent');
   });
+
+  it('guards narrow mobile CTA with inert while menu is closed', () => {
+    render(
+      <MemoryRouter>
+        <CardNav
+          logo={<span>STOW</span>}
+          logoHref="/"
+          items={SAMPLE_ITEMS}
+          cta={{ label: 'Sign in', href: '/login' }}
+          linkComponent={RouterLink}
+        />
+      </MemoryRouter>
+    );
+
+    const content = document.querySelector('.card-nav__content');
+    expect(content).toHaveAttribute('aria-hidden', 'true');
+    const narrowCtaWrap = content.querySelector('[data-narrow-cta]');
+    expect(narrowCtaWrap).toHaveAttribute('inert');
+
+    fireEvent.click(screen.getByRole('button', { name: /menu/i }));
+    expect(narrowCtaWrap).not.toHaveAttribute('inert');
+  });
 });

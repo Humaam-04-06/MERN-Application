@@ -28,8 +28,10 @@ describe('HeroSection (unit)', () => {
     // Drop-cap text remains readable verbatim to screen readers (no hidden leading letter)
     expect(screen.getByText(/^Embark on a clear workflow/i)).toBeInTheDocument();
 
-    // Primary Catalog CTA link remains cleanly wired
-    expect(screen.getByRole('link', { name: /browse catalog/i })).toHaveAttribute('href', '/products');
+    // Primary Catalog CTA link remains cleanly wired as a highlighted VelourBolster button
+    const catalogLink = screen.getByRole('link', { name: /browse catalog/i });
+    expect(catalogLink).toHaveAttribute('href', '/products');
+    expect(catalogLink).toHaveAttribute('data-vb-hit');
 
     // Outer scroll track + 100% viewport stage exist without outer box borders
     expect(container.querySelector('.hero-scroll-track')).toBeTruthy();

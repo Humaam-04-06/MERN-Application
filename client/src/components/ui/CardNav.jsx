@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowUpRight01Icon } from '@hugeicons/core-free-icons';
 import { sanitizeNavUrl } from '../../lib/sanitizeUrl.js';
+import { Button } from './Button.jsx';
 import './CardNav.css';
 
 export { sanitizeNavUrl };
@@ -420,19 +421,20 @@ const CardNav = ({
   // Trim stale card refs whenever items count or narrow CTA layout shrinks
   cardRefs.current.length = safeItems.length + (cta && narrow ? 1 : 0);
 
-  const ctaButton = (target, wide) =>
-    anchor(
-      target,
-      {
-        className: wide ? CTA_WIDE : CTA,
-        tabIndex: wide && !open ? -1 : undefined,
-        onClick: (event) => {
-          target.onClick?.(event);
-          if (wide) setOpen(false);
-        },
-      },
-      target.label
-    );
+  const ctaButton = (target, wide) => (
+    <Button
+      variant={theme === 'dark' ? 'accent' : 'primary'}
+      size={wide ? 'md' : 'sm'}
+      className={wide ? 'w-full' : undefined}
+      href={target.href ? sanitizeNavUrl(target.href) : undefined}
+      onClick={(event) => {
+        target.onClick?.(event);
+        if (wide) setOpen(false);
+      }}
+    >
+      {target.label}
+    </Button>
+  );
 
   return (
     <div
@@ -538,6 +540,9 @@ const CardNav = ({
           </div>
           {cta && narrow && (
             <div
+              data-narrow-cta=""
+              inert={!open}
+              aria-hidden={!open}
               ref={(element) => {
                 cardRefs.current[safeItems.length] = element;
               }}

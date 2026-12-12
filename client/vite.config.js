@@ -15,6 +15,22 @@ export default defineConfig({
   },
   build: {
     sourcemap: false,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'framer-motion',
+              test: /node_modules[\\/]framer-motion/,
+            },
+            {
+              name: 'originkit',
+              test: /src[\\/]components[\\/]originkit/,
+            },
+          ],
+        },
+      },
+    },
   },
   test: {
     environment: 'jsdom',

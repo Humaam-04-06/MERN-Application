@@ -1,0 +1,33 @@
+import { Outlet } from 'react-router-dom';
+import { Toaster } from 'sonner';
+import { Navbar } from './Navbar.jsx';
+
+export function AppLayout() {
+  return (
+    <div className="flex min-h-screen flex-col bg-bg text-ink">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-ink"
+      >
+        Skip to main content
+      </a>
+
+      <Navbar />
+
+      <main id="main-content" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+        <Outlet />
+      </main>
+
+      <footer className="border-t border-border bg-surface-muted/60">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-5 text-sm text-ink-muted sm:flex-row sm:px-6">
+          <span className="font-display text-base text-ink">
+            SmartStock Inventory &amp; Orders
+          </span>
+          <span>MERN Stack Order &amp; Inventory Platform</span>
+        </div>
+      </footer>
+
+      <Toaster richColors position="top-right" />
+    </div>
+  );
+}

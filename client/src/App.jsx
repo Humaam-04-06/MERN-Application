@@ -1,0 +1,83 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { AdminRoute } from './components/layout/AdminRoute.jsx';
+import { AppLayout } from './components/layout/AppLayout.jsx';
+import { ProtectedRoute } from './components/layout/ProtectedRoute.jsx';
+import { Button } from './components/ui/Button.jsx';
+import { AuthProvider } from './context/AuthContext.jsx';
+import { CartProvider } from './context/CartContext.jsx';
+import { queryClient } from './lib/queryClient.js';
+
+function PagePlaceholder({ title }) {
+  return (
+    <section className="rounded-[var(--radius-lg)] border border-border bg-surface p-8">
+      <h1 className="text-3xl text-primary">{title}</h1>
+      <p className="mt-2 text-ink-muted">
+        Theme foundation ready. Waiting for your page prompt &amp; assets.
+      </p>
+    </section>
+  );
+}
+
+function NotFoundPage() {
+  return (
+    <section className="rounded-[var(--radius-lg)] border border-border bg-surface p-8">
+      <h1 className="text-3xl text-primary">Page not found</h1>
+      <p className="mt-2 text-ink-muted">
+        The page you requested does not exist or has moved.
+      </p>
+      <Button asChild variant="primary" size="sm" className="mt-4">
+        <Link to="/">Back to Home</Link>
+      </Button>
+    </section>
+  );
+}
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<AppLayout />}>
+        <Route path="/" element={<PagePlaceholder title="Storefront Home" />} />
+        <Route path="/products" element={<PagePlaceholder title="Product Catalog" />} />
+        <Route path="/products/:id" element={<PagePlaceholder title="Product Details" />} />
+        <Route path="/register" element={<PagePlaceholder title="Register" />} />
+        <Route path="/verify-email" element={<PagePlaceholder title="Verify Email" />} />
+        <Route path="/login" element={<PagePlaceholder title="Login" />} />
+        <Route path="/forgot-password" element={<PagePlaceholder title="Forgot Password" />} />
+        <Route path="/reset-password" element={<PagePlaceholder title="Reset Password" />} />
+        <Route path="/cart" element={<PagePlaceholder title="Shopping Cart" />} />
+
+        <Route element={<ProtectedRoute />}>
+          <Route path="/dashboard" element={<PagePlaceholder title="User Dashboard" />} />
+          <Route path="/orders" element={<PagePlaceholder title="Order History" />} />
+          <Route path="/orders/:id" element={<PagePlaceholder title="Order Details" />} />
+          <Route path="/profile" element={<PagePlaceholder title="Profile & Security" />} />
+        </Route>
+
+        <Route element={<AdminRoute />}>
+          <Route path="/admin" element={<PagePlaceholder title="Admin Dashboard" />} />
+          <Route path="/admin/products" element={<PagePlaceholder title="Admin Products" />} />
+          <Route path="/admin/categories" element={<PagePlaceholder title="Admin Categories" />} />
+          <Route path="/admin/orders" element={<PagePlaceholder title="Admin Orders" />} />
+          <Route path="/admin/users" element={<PagePlaceholder title="Admin Users" />} />
+        </Route>
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  );
+}
+
+export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <CartProvider>
+          <BrowserRouter>
+            <AppRoutes />
+          </BrowserRouter>
+        </CartProvider>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+}

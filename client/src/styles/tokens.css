@@ -1,0 +1,44 @@
+/* Hallmark · v2.0.0 | Theme Tokens: Coolors 5-Color Palette + Akaya Kanadaka */
+
+:root {
+  /* === Core Brand Palette (Edit these 5 variables to re-theme the whole app) === */
+  --palette-peach-glow: #F3B391;
+  --palette-desert-sand: #F6D4BA;
+  --palette-cornsilk: #FEFADC;
+  --palette-sunbeam: #FEEA00;
+  --palette-olive-leaf: #3F612D;
+
+  /* === Derived Contrast & Surface Scales === */
+  --palette-olive-dark: #2F4B21;
+  --palette-surface: #FFFDF0;
+  --palette-ink: #1D2B14;
+  --palette-ink-muted: #3A492F;
+  --palette-border: #DEC3A4;
+  --palette-danger: #B42318;
+  --palette-danger-soft: #FEE4E2;
+
+  /* === Semantic Tokens === */
+  --color-bg: var(--palette-cornsilk);
+  --color-surface: var(--palette-surface);
+  --color-surface-muted: var(--palette-desert-sand);
+  --color-surface-accent: var(--palette-peach-glow);
+  --color-primary: var(--palette-olive-leaf);
+  --color-primary-hover: var(--palette-olive-dark);
+  --color-primary-ink: var(--palette-cornsilk);
+  --color-accent: var(--palette-sunbeam);
+  --color-accent-ink: var(--palette-ink);
+  --color-ink: var(--palette-ink);
+  --color-ink-muted: var(--palette-ink-muted);
+  --color-border: var(--palette-border);
+  --color-danger: var(--palette-danger);
+  --color-danger-soft: var(--palette-danger-soft);
+
+  /* === Typography Tokens === */
+  --font-display: 'Akaya Kanadaka', system-ui, sans-serif;
+  --font-body: 'Akaya Kanadaka', system-ui, sans-serif;
+
+  /* === Radius Scale === */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+}

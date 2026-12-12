@@ -1,0 +1,30 @@
+@import "@fontsource/akaya-kanadaka";
+@import "tailwindcss";
+@import "./styles/tokens.css";
+@import "./styles/base.css";
+
+@theme inline {
+  --color-bg: var(--color-bg);
+  --color-surface: var(--color-surface);
+  --color-surface-muted: var(--color-surface-muted);
+  --color-surface-accent: var(--color-surface-accent);
+  --color-primary: var(--color-primary);
+  --color-primary-hover: var(--color-primary-hover);
+  --color-primary-ink: var(--color-primary-ink);
+  --color-accent: var(--color-accent);
+  --color-accent-ink: var(--color-accent-ink);
+  --color-ink: var(--color-ink);
+  --color-ink-muted: var(--color-ink-muted);
+  --color-border: var(--color-border);
+  --color-danger: var(--color-danger);
+  --color-danger-soft: var(--color-danger-soft);
+
+  --color-peach-glow: var(--palette-peach-glow);
+  --color-desert-sand: var(--palette-desert-sand);
+  --color-cornsilk: var(--palette-cornsilk);
+  --color-sunbeam: var(--palette-sunbeam);
+  --color-olive-leaf: var(--palette-olive-leaf);
+
+  --font-display: var(--font-display);
+  --font-sans: var(--font-body);
+}

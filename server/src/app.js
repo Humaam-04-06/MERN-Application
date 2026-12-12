@@ -10,6 +10,7 @@ import { sanitizeRequest } from './middleware/sanitize.js';
 import { createSecurityMiddleware } from './middleware/security.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createCategoryRouter } from './modules/categories/category.routes.js';
+import { createOrderRouter } from './modules/orders/order.routes.js';
 import { createProductRouter } from './modules/products/product.routes.js';
 import { createMailer } from './utils/mailer.js';
 
@@ -80,6 +81,10 @@ export function createApp({
   app.use(
     '/api/products',
     createProductRouter({ authMiddleware, imageStorage: activeStorage, logger })
+  );
+  app.use(
+    '/api/orders',
+    createOrderRouter({ authMiddleware, mailer: activeMailer, logger })
   );
 
   if (typeof mountExtraRoutes === 'function') {

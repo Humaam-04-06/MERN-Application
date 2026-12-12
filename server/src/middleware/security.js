@@ -32,7 +32,10 @@ export function createSecurityMiddleware(envConfig) {
         'Access-Control-Allow-Methods',
         'GET,POST,PUT,PATCH,DELETE,OPTIONS'
       );
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type,X-CSRF-Token');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type,X-CSRF-Token,Idempotency-Key'
+      );
 
       if (req.method === 'OPTIONS') {
         return res.status(204).end();

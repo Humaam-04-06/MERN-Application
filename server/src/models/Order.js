@@ -124,8 +124,44 @@ const orderSchema = new mongoose.Schema(
       type: shippingAddressSchema,
       required: true,
     },
+    idempotencyKeyHash: {
+      type: String,
+      select: false,
+    },
+    idempotencyRequestHash: {
+      type: String,
+      select: false,
+    },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    toJSON: {
+      transform(_doc, ret) {
+        delete ret.idempotencyKeyHash;
+        delete ret.idempotencyRequestHash;
+        delete ret.__v;
+        return ret;
+      },
+    },
+    toObject: {
+      transform(_doc, ret) {
+        delete ret.idempotencyKeyHash;
+        delete ret.idempotencyRequestHash;
+        delete ret.__v;
+        return ret;
+      },
+    },
+  }
+);
+
+orderSchema.index({ createdAt: -1 });
+orderSchema.index({ user: 1, createdAt: -1 });
+orderSchema.index(
+  { user: 1, idempotencyKeyHash: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { idempotencyKeyHash: { $type: 'string' } },
+  }
 );
 
 export const Order = mongoose.models.Order || mongoose.model('Order', orderSchema);

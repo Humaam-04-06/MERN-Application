@@ -114,6 +114,7 @@ function RouterAwareButton({
 
   const childElement = asChild && isValidElement(children) ? children : null;
   const rawHref = childElement?.props?.to || childElement?.props?.href || rest.href || '';
+  const linkState = childElement?.props?.state ?? rest.state;
   const safeHref = rawHref ? sanitizeNavUrl(String(rawHref)) : '';
   const isInternalLink = Boolean(safeHref && safeHref.startsWith('/') && !safeHref.startsWith('//'));
   const label = extractText(children) || String(rest['aria-label'] || 'Action');
@@ -158,7 +159,7 @@ function RouterAwareButton({
 
       if (isInternalLink && navigate && !isModifiedClick) {
         event.preventDefault();
-        navigate(safeHref);
+        navigate(safeHref, linkState !== undefined ? { state: linkState } : undefined);
         return;
       }
 
@@ -173,7 +174,7 @@ function RouterAwareButton({
         }
       }
     },
-    [disabled, childElement, onClick, isInternalLink, navigate, safeHref, needsSubmitProxy]
+    [disabled, childElement, onClick, isInternalLink, navigate, safeHref, linkState, needsSubmitProxy]
   );
 
   const submitProxy = needsSubmitProxy ? (

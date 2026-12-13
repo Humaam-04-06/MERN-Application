@@ -238,5 +238,10 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: /in the stockroom now/i })
     ).toBeInTheDocument();
+
+    // Fourth landing section (Phase L2): Customer & Admin workflow ledger
+    expect(
+      screen.getByRole('heading', { level: 2, name: /two desks, one shared ledger/i })
+    ).toBeInTheDocument();
   });
 });

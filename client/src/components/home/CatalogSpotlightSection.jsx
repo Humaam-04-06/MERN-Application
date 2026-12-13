@@ -1,9 +1,10 @@
 import { ArrowUpRight01Icon, PackageOpenIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useQuery } from '@tanstack/react-query';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext.jsx';
+import { useFocusPreservingSelection } from '../../hooks/useFocusPreservingSelection.js';
 import { api } from '../../lib/api.js';
 import { sanitizeImageUrl } from '../../lib/sanitizeUrl.js';
 import { Button } from '../ui/Button.jsx';
@@ -68,8 +69,6 @@ export function CatalogSpotlightSection() {
   const [activeCategory, setActiveCategory] = useState('');
   const authCtx = useContext(AuthContext);
   const isAdmin = authCtx?.user?.role === 'admin';
-  const filterBarRef = useRef(null);
-  const pendingFocusKeyRef = useRef(null);
 
   const { data: allCategories = [], isError: isCategoriesError } = useQuery({
     queryKey: ['landing-categories'],
@@ -83,25 +82,10 @@ export function CatalogSpotlightSection() {
   const categories = allCategories.slice(0, MAX_SPOTLIGHT_CATEGORIES);
   const hiddenCategoryCount = Math.max(0, allCategories.length - MAX_SPOTLIGHT_CATEGORIES);
 
-  useEffect(() => {
-    const key = pendingFocusKeyRef.current;
-    if (key === null || !filterBarRef.current) return;
-    pendingFocusKeyRef.current = null;
-    const wrappers = filterBarRef.current.querySelectorAll('[data-filter-key]');
-    for (const wrapper of wrappers) {
-      if (wrapper.getAttribute('data-filter-key') === key) {
-        wrapper.querySelector('button')?.focus();
-        break;
-      }
-    }
-  }, [activeCategory]);
-
-  const selectCategory = (categoryId) => {
-    if (filterBarRef.current?.contains(document.activeElement)) {
-      pendingFocusKeyRef.current = categoryId || 'all';
-    }
-    setActiveCategory(categoryId);
-  };
+  const { containerRef: filterBarRef, selectWithFocus: selectCategory } =
+    useFocusPreservingSelection(activeCategory || 'all', setActiveCategory, {
+      attrName: 'data-filter-key',
+    });
 
   const {
     data: productsData,
@@ -161,7 +145,7 @@ export function CatalogSpotlightSection() {
                   variant={activeCategory === '' ? 'primary' : 'outline'}
                   size="sm"
                   aria-pressed={activeCategory === ''}
-                  onClick={() => selectCategory('')}
+                  onClick={() => selectCategory('all', '')}
                 >
                   All stock
                 </Button>
@@ -172,7 +156,7 @@ export function CatalogSpotlightSection() {
                     variant={activeCategory === cat._id ? 'primary' : 'outline'}
                     size="sm"
                     aria-pressed={activeCategory === cat._id}
-                    onClick={() => selectCategory(cat._id)}
+                    onClick={() => selectCategory(String(cat._id), cat._id)}
                   >
                     {cat.name}
                   </Button>
@@ -222,7 +206,7 @@ export function CatalogSpotlightSection() {
                     : 'Browse the full catalog page as new stock is added.'}
               </p>
               {activeCategory ? (
-                <Button variant="outline" size="sm" onClick={() => selectCategory('')}>
+                <Button variant="outline" size="sm" onClick={() => selectCategory('all', '')}>
                   Show all stock
                 </Button>
               ) : isAdmin ? (

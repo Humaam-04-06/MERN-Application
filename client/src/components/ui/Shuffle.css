@@ -6,7 +6,7 @@
   line-height: 1;
   font-family: var(--font-display);
   text-transform: uppercase;
-  visibility: hidden;
+  visibility: visible;
 }
 
 .shuffle-parent.is-ready {

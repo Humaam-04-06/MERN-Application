@@ -235,8 +235,8 @@ export function SiteFooter() {
           shuffleTimes={2}
           ease="power3.out"
           stagger={0.035}
-          threshold={0.05}
-          rootMargin="0px"
+          threshold={0}
+          rootMargin="120px"
           triggerOnce={true}
           triggerOnHover={true}
           color="var(--depot-word-color)"

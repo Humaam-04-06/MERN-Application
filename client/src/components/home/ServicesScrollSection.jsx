@@ -6,10 +6,14 @@ import {
   ShoppingCart01Icon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../ui/Button.jsx';
 import './ServicesScrollSection.css';
+
+gsap.registerPlugin(ScrollTrigger);
 
 export const SERVICES_VIDEO_1080P =
   'https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/409763c0-95f4-49d3-a601-dc564d55072b.mp4';
@@ -170,7 +174,11 @@ export function ServicesScrollSection() {
       const bViewports = ((state.stripWidth + 0.45 * vw) / vw) * 1.1;
       state.travelA = A_VIEWPORTS * vh;
       state.travelB = bViewports * vh;
-      track.style.height = `${Math.round(vh + state.travelA + state.travelB)}px`;
+      const nextHeight = `${Math.round(vh + state.travelA + state.travelB)}px`;
+      if (track.style.height !== nextHeight) {
+        track.style.height = nextHeight;
+        ScrollTrigger.refresh();
+      }
 
       const nextSrc = getPreferredVideoSrc(vw);
       setVideoSrc((prev) => (prev === nextSrc ? prev : nextSrc));

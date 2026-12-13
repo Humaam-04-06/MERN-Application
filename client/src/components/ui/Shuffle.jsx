@@ -606,6 +606,7 @@ const Shuffle = ({
       let resizeRaf = 0;
 
       const create = () => {
+        if (hasEntered) return;
         hasEntered = true;
         lastFontSize = window.getComputedStyle(el).fontSize;
         build();
@@ -632,6 +633,20 @@ const Shuffle = ({
           : null;
       resizeObserver?.observe(el.parentElement || el);
 
+      const intersectionObserver =
+        typeof IntersectionObserver !== 'undefined'
+          ? new IntersectionObserver(
+              (entries) => {
+                if (entries.some((entry) => entry.isIntersecting)) {
+                  create();
+                  if (triggerOnce) intersectionObserver.disconnect();
+                }
+              },
+              { rootMargin: '120px 0px', threshold: 0 }
+            )
+          : null;
+      intersectionObserver?.observe(el.parentElement || el);
+
       const st = ScrollTrigger.create({
         trigger: el,
         start: scrollTriggerStart,
@@ -639,9 +654,15 @@ const Shuffle = ({
         onEnter: create,
       });
 
+      const box = el.getBoundingClientRect();
+      if (box.height > 0 && box.top <= (window.innerHeight || 900) && box.bottom >= 0) {
+        create();
+      }
+
       return () => {
         cancelAnimationFrame(resizeRaf);
         resizeObserver?.disconnect();
+        intersectionObserver?.disconnect();
         st.kill();
         removeHover();
         teardown();

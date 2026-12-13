@@ -28,7 +28,7 @@
 .dark .depot-footer {
   background-color: #182311;
   color: var(--palette-cornsilk);
-  --depot-word-color: rgba(254, 250, 220, 0.16);
+  --depot-word-color: rgba(254, 250, 220, 0.24);
   --depot-ui-color: var(--palette-cornsilk);
   --depot-ui-muted: rgba(254, 250, 220, 0.76);
   --depot-pill-border: rgba(254, 250, 220, 0.65);

@@ -20,7 +20,12 @@ describe('SiteFooter interactive 3D depot (unit)', () => {
     renderFooter(null);
 
     expect(screen.getByRole('contentinfo', { name: 'Site footer' })).toBeInTheDocument();
-    expect(screen.getByText('STOW DEPOT')).toBeInTheDocument();
+    const depotWord = screen.getByLabelText('STOW DEPOT');
+    expect(depotWord).toBeInTheDocument();
+    expect(depotWord.tagName).toBe('DIV');
+    expect(depotWord).toHaveClass('shuffle-parent', 'depot-word-text');
+    expect(depotWord).toHaveStyle({ textAlign: 'center' });
+    expect(depotWord.closest('.depot-word')).not.toBeNull();
     expect(screen.getByText(/pick a container/i)).toBeInTheDocument();
     expect(screen.getByText(/stow depot · 7 containers/i)).toBeInTheDocument();
 
@@ -88,7 +93,21 @@ describe('SiteFooter interactive 3D depot (unit)', () => {
       }),
     });
     expect(metrics.fs).toBeGreaterThan(200);
+    expect(metrics.wordX).toBe(0);
     expect(metrics.wordBottom).toBeLessThan(35);
     expect(metrics.capsHeight).toBeGreaterThan(100);
+
+    // Narrow 320px screen drops cleanly below 46px instead of overflowing
+    const narrowMetrics = computeWordMetrics(320, 34, {
+      font: '',
+      measureText: () => ({
+        width: 1650,
+        fontBoundingBoxAscent: 170,
+        fontBoundingBoxDescent: 40,
+        actualBoundingBoxAscent: 148,
+      }),
+    });
+    expect(narrowMetrics.fs).toBeLessThan(46);
+    expect(narrowMetrics.fs).toBeGreaterThanOrEqual(28);
   });
 });

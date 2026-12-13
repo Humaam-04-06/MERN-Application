@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext.jsx';
+import Shuffle from '../ui/Shuffle.jsx';
 import { DEPOT_CONTAINERS, FOOTER_NAV_LINKS } from './depotData.js';
 import { mountDepotScene } from './depotThreeScene.js';
 import './DepotFooter.css';
@@ -222,7 +223,33 @@ export function SiteFooter() {
       </span>
 
       <div ref={wordRef} className="depot-word" aria-hidden="true">
-        <span className="depot-word-text">STOW DEPOT</span>
+        <Shuffle
+          text="STOW DEPOT"
+          tag="div"
+          className="depot-word-text"
+          textAlign="center"
+          effect="slide"
+          shuffleDirection="right"
+          duration={0.4}
+          animationMode="evenodd"
+          shuffleTimes={2}
+          ease="power3.out"
+          stagger={0.035}
+          threshold={0.05}
+          rootMargin="0px"
+          triggerOnce={true}
+          triggerOnHover={true}
+          color="var(--depot-word-color)"
+          accentColor="var(--palette-sunbeam)"
+          motionBlur={false}
+          respectReducedMotion={true}
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontSize: 'var(--wordFS)',
+            lineHeight: 1,
+            letterSpacing: '-0.02em',
+          }}
+        />
       </div>
 
       <canvas ref={canvasRef} className="depot-gl" aria-hidden="true" />

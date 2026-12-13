@@ -40,6 +40,12 @@
   right: 0;
   bottom: var(--wordB);
   z-index: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  max-width: 100%;
+  overflow: hidden;
+  padding-inline: 8px;
   pointer-events: none;
   user-select: none;
   line-height: 1;
@@ -47,12 +53,12 @@
 
 .depot-word-text {
   display: inline-block;
-  transform: translateX(var(--wordX));
   font-family: var(--font-display);
   font-size: var(--wordFS);
   line-height: 1;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   white-space: nowrap;
+  text-align: center;
   color: var(--depot-word-color);
 }
 

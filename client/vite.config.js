@@ -25,6 +25,10 @@ export default defineConfig({
               test: /node_modules[\\/]three/,
             },
             {
+              name: 'gsap',
+              test: /node_modules[\\/](gsap|@gsap)/,
+            },
+            {
               name: 'framer-motion',
               test: /node_modules[\\/]framer-motion/,
             },

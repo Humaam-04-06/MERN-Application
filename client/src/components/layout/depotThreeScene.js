@@ -27,7 +27,7 @@ export function computeWordMetrics(vw, baseGap, measureCtx) {
     if (Number.isFinite(m?.actualBoundingBoxAscent)) aA = m.actualBoundingBoxAscent;
   }
 
-  const fs = clamp(Math.round((vw * 1.005) * (refSize / Math.max(1, measuredWidth))), 46, 260);
+  const fs = clamp(Math.round((vw * 0.94) * (refSize / Math.max(1, measuredWidth))), 28, 260);
   const scale = fs / refSize;
   const scaledFA = fA * scale;
   const scaledFD = fD * scale;
@@ -36,7 +36,7 @@ export function computeWordMetrics(vw, baseGap, measureCtx) {
 
   return {
     fs,
-    wordX: Math.round(-vw * 0.004),
+    wordX: 0,
     wordBottom,
     capsHeight: Math.round(scaledAA),
   };
@@ -832,9 +832,27 @@ export async function mountDepotScene({
     return hits[0]?.object?.userData?.containerId || null;
   };
 
+  let wasOverWord = false;
   const onPointerMove = (event) => {
     const id = pickHitId(event);
     canvasEl.style.cursor = id ? 'pointer' : 'default';
+
+    if (!id && !activeId && wordEl) {
+      const rect = wordEl.getBoundingClientRect();
+      const insideWord =
+        event.clientX >= rect.left &&
+        event.clientX <= rect.right &&
+        event.clientY >= rect.top &&
+        event.clientY <= rect.bottom;
+      if (insideWord && !wasOverWord) {
+        wordEl
+          .querySelector('.shuffle-parent')
+          ?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
+      }
+      wasOverWord = insideWord;
+    } else {
+      wasOverWord = false;
+    }
   };
 
   const onCanvasClick = (event) => {

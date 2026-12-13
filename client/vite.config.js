@@ -15,10 +15,15 @@ export default defineConfig({
   },
   build: {
     sourcemap: false,
+    chunkSizeWarningLimit: 750,
     rolldownOptions: {
       output: {
         codeSplitting: {
           groups: [
+            {
+              name: 'three',
+              test: /node_modules[\\/]three/,
+            },
             {
               name: 'framer-motion',
               test: /node_modules[\\/]framer-motion/,

@@ -327,4 +327,29 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     expect(screen.getByText(/your stockroom cart is empty/i)).toBeInTheDocument();
     expect(screen.getByRole('main')).toHaveClass('max-w-7xl');
   });
+
+  it('renders OrdersPage for authenticated users on /orders', async () => {
+    server.use(
+      http.get('/api/auth/session', () =>
+        HttpResponse.json({
+          user: { id: 'u1', name: 'Customer One', email: 'c1@test.com', role: 'user' },
+        })
+      ),
+      http.get('/api/orders/my', () =>
+        HttpResponse.json({
+          data: [],
+          pagination: { page: 1, pageSize: 10, totalItems: 0, totalPages: 1 },
+        })
+      )
+    );
+
+    renderAppAt('/orders');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /order history/i })
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(/you have not placed any orders yet/i)
+    ).toBeInTheDocument();
+  });
 });

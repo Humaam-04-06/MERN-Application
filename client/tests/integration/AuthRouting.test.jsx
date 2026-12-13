@@ -271,4 +271,18 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('contentinfo', { name: 'Site footer' })).toBeInTheDocument();
   });
+
+  it('renders the full-bleed RegisterPage on /register with Sign in link', async () => {
+    renderAppAt('/register');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /create your account/i })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('main')).not.toHaveClass('max-w-7xl');
+    expect(
+      screen.getAllByRole('link', { name: /^sign in$/i }).some(
+        (link) => link.getAttribute('href') === '/login'
+      )
+    ).toBe(true);
+  });
 });

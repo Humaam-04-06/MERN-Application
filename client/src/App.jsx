@@ -16,6 +16,9 @@ const HomePage = lazy(() =>
 const LoginPage = lazy(() =>
   import('./pages/LoginPage.jsx').then((m) => ({ default: m.LoginPage }))
 );
+const RegisterPage = lazy(() =>
+  import('./pages/RegisterPage.jsx').then((m) => ({ default: m.RegisterPage }))
+);
 
 function PagePlaceholder({ title }) {
   return (
@@ -50,7 +53,7 @@ export function AppRoutes() {
           <Route path="/" element={<HomePage />} />
         <Route path="/products" element={<PagePlaceholder title="Product Catalog" />} />
         <Route path="/products/:id" element={<PagePlaceholder title="Product Details" />} />
-        <Route path="/register" element={<PagePlaceholder title="Register" />} />
+        <Route path="/register" element={<RegisterPage />} />
           <Route path="/verify-email" element={<PagePlaceholder title="Verify Email" />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<PagePlaceholder title="Forgot Password" />} />

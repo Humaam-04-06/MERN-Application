@@ -129,6 +129,7 @@ describe('Phase P2 Product Catalog & Detail Pages (unit)', () => {
     ).toBeInTheDocument();
     expect(await screen.findByText('Cedar Storage Crate')).toBeInTheDocument();
     expect(screen.getByText('Kraft Tape Roll')).toBeInTheDocument();
+    expect(document.querySelectorAll('.tilted-card')).toHaveLength(2);
 
     // Only safe HTTPS Cloudinary image renders
     const imgs = screen.getAllByRole('img');
@@ -172,6 +173,11 @@ describe('Phase P2 Product Catalog & Detail Pages (unit)', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Cedar Storage Crate' })
     ).toBeInTheDocument();
+    expect(document.querySelector('.tilted-card')).toBeInTheDocument();
+    const specToggle = screen.getByRole('button', { name: /cedar storage crate/i });
+    expect(specToggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(specToggle);
+    expect(specToggle).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('$48.50')).toBeInTheDocument();
     expect(screen.getByText(/10 in stock/i)).toBeInTheDocument();
 

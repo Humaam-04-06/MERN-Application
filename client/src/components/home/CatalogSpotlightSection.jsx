@@ -8,7 +8,7 @@ import { useFocusPreservingSelection } from '../../hooks/useFocusPreservingSelec
 import { api } from '../../lib/api.js';
 import { formatPrice } from '../../lib/formatters.js';
 import { Button } from '../ui/Button.jsx';
-import { ProductImage } from '../ui/ProductImage.jsx';
+import { ProductTiltedCard } from '../ui/ProductTiltedCard.jsx';
 
 const MAX_SPOTLIGHT_CATEGORIES = 6;
 
@@ -186,10 +186,7 @@ export function CatalogSpotlightSection() {
             >
               {products.map((product, index) => {
                 const isFeatured = hasAsymmetricLead && index === 0;
-                const stockNum = Number(product.stock ?? 0);
-                const stockLabel = stockNum > 0 ? `${stockNum} in stock` : 'Out of stock';
                 const productHref = `/products/${encodeURIComponent(String(product._id))}`;
-                const categoryName = product.category?.name || 'Catalog';
 
                 return (
                   <Link
@@ -197,24 +194,21 @@ export function CatalogSpotlightSection() {
                     to={productHref}
                     className={
                       isFeatured
-                        ? 'group flex flex-col overflow-hidden rounded-[var(--radius-lg)] border border-border bg-surface transition-colors duration-200 hover:border-primary sm:col-span-2 sm:grid sm:grid-cols-[1.1fr_1fr]'
-                        : 'group flex flex-col overflow-hidden rounded-[var(--radius-lg)] border border-border bg-surface transition-colors duration-200 hover:border-primary'
+                        ? 'group flex flex-col gap-4 rounded-[var(--radius-lg)] border border-border bg-surface p-4 transition-colors duration-200 hover:border-primary sm:col-span-2 sm:grid sm:grid-cols-[1.1fr_1fr] sm:items-center'
+                        : 'group flex flex-col gap-4 rounded-[var(--radius-lg)] border border-border bg-surface p-4 transition-colors duration-200 hover:border-primary'
                     }
                   >
-                    <ProductImage
-                      imageUrl={product.imageUrl}
-                      name={product.name}
-                      className={
-                        isFeatured
-                          ? 'relative aspect-[4/3] w-full overflow-hidden bg-surface-muted sm:aspect-auto sm:h-full sm:min-h-[260px]'
-                          : 'relative aspect-[4/3] w-full overflow-hidden bg-surface-muted'
-                      }
+                    <ProductTiltedCard
+                      product={product}
+                      height={isFeatured ? '260px' : '220px'}
+                      introDelay={index * 60}
+                      captionText={`Open ${product.name}`}
                     />
 
-                    <div className="flex flex-1 flex-col justify-between gap-4 p-5">
+                    <div className="flex flex-1 flex-col justify-between gap-4 px-1 py-1">
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
-                          <span>{categoryName}</span>
+                          <span>View item</span>
                           <HugeiconsIcon
                             icon={ArrowUpRight01Icon}
                             size={16}
@@ -235,12 +229,8 @@ export function CatalogSpotlightSection() {
 
                       <div className="flex items-baseline justify-between border-t border-border pt-3 tabular-nums">
                         <span className="text-lg text-ink">{formatPrice(product.price)}</span>
-                        <span
-                          className={
-                            stockNum > 0 ? 'text-xs text-primary' : 'text-xs text-danger'
-                          }
-                        >
-                          {stockLabel}
+                        <span className="text-xs font-medium text-primary group-hover:underline">
+                          Inspect
                         </span>
                       </div>
                     </div>

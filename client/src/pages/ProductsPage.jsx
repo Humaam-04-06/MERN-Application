@@ -11,7 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../components/ui/Button.jsx';
-import { ProductImage } from '../components/ui/ProductImage.jsx';
+import { ProductTiltedCard } from '../components/ui/ProductTiltedCard.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { api } from '../lib/api.js';
 import { formatPrice } from '../lib/formatters.js';
@@ -405,38 +405,28 @@ export function ProductsPage() {
             {isFetching && <span aria-live="polite">Updating...</span>}
           </div>
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {products.map((product) => {
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {products.map((product, index) => {
               const stockNum = Math.max(0, Number(product.stock ?? 0));
               const inStock = stockNum > 0;
               const detailPath = `/products/${encodeURIComponent(String(product._id))}`;
-              const categoryName = product.category?.name || 'Catalog';
 
               return (
                 <article
                   key={product._id}
-                  className="flex flex-col overflow-hidden rounded-[var(--radius-lg)] border border-border bg-surface transition-colors hover:border-primary/60"
+                  className="flex flex-col justify-between gap-4 rounded-[var(--radius-lg)] border border-border/80 bg-surface p-4"
                 >
-                  <Link to={detailPath} className="block overflow-hidden">
-                    <ProductImage imageUrl={product.imageUrl} name={product.name} />
-                  </Link>
+                  <Link to={detailPath} className="group block no-underline">
+                    <ProductTiltedCard
+                      product={product}
+                      height="230px"
+                      introDelay={index * 45}
+                      captionText={`Inspect ${product.name}`}
+                    />
 
-                  <div className="flex flex-1 flex-col justify-between gap-4 p-5">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
-                        <span>{categoryName}</span>
-                        <span className={inStock ? 'text-primary' : 'text-danger'}>
-                          {inStock ? `${stockNum} in stock` : 'Out of stock'}
-                        </span>
-                      </div>
-
-                      <h2 className="font-display text-2xl leading-snug text-ink">
-                        <Link
-                          to={detailPath}
-                          className="no-underline transition-colors hover:text-primary"
-                        >
-                          {product.name}
-                        </Link>
+                    <div className="mt-4 space-y-1.5">
+                      <h2 className="font-display text-2xl leading-snug text-ink transition-colors group-hover:text-primary">
+                        {product.name}
                       </h2>
 
                       {product.description && (
@@ -446,32 +436,27 @@ export function ProductsPage() {
                       )}
                     </div>
 
-                    <div className="space-y-3 border-t border-border pt-3">
-                      <div className="flex items-baseline justify-between tabular-nums">
-                        <span className="text-xl font-semibold text-ink">
-                          {formatPrice(product.price)}
-                        </span>
-                        <Link
-                          to={detailPath}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                        >
-                          Details
-                          <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} strokeWidth={1.8} />
-                        </Link>
-                      </div>
-
-                      <Button
-                        type="button"
-                        variant={inStock ? 'primary' : 'outline'}
-                        size="md"
-                        className="w-full"
-                        disabled={!inStock}
-                        onClick={() => handleQuickAdd(product)}
-                      >
-                        {inStock ? 'Add to cart' : 'Out of stock'}
-                      </Button>
+                    <div className="mt-4 flex items-baseline justify-between border-t border-border pt-3 tabular-nums">
+                      <span className="text-xl font-semibold text-ink">
+                        {formatPrice(product.price)}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-primary group-hover:underline">
+                        Details
+                        <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} strokeWidth={1.8} />
+                      </span>
                     </div>
-                  </div>
+                  </Link>
+
+                  <Button
+                    type="button"
+                    variant={inStock ? 'primary' : 'outline'}
+                    size="md"
+                    className="w-full"
+                    disabled={!inStock}
+                    onClick={() => handleQuickAdd(product)}
+                  >
+                    {inStock ? 'Add to cart' : 'Out of stock'}
+                  </Button>
                 </article>
               );
             })}

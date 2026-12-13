@@ -9,7 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '../components/ui/Button.jsx';
-import { ProductImage } from '../components/ui/ProductImage.jsx';
+import { ProductTiltedCard } from '../components/ui/ProductTiltedCard.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { api } from '../lib/api.js';
 import { formatPrice } from '../lib/formatters.js';
@@ -139,11 +139,40 @@ export function ProductDetailPage() {
       </nav>
 
       <article className="grid grid-cols-1 gap-8 rounded-[var(--radius-lg)] border border-border bg-surface p-5 sm:p-8 lg:grid-cols-[1.05fr_1fr]">
-        <ProductImage
-          imageUrl={product.imageUrl}
-          name={product.name}
-          className="relative aspect-[4/3] w-full overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface-muted"
-          iconSize={48}
+        <ProductTiltedCard
+          product={product}
+          height="360px"
+          showOverlayTags={false}
+          captionText={`${product.name} — Click to flip specs`}
+          backContent={
+            <div className="flex h-full flex-col justify-between border border-border bg-bg p-6 text-ink">
+              <div className="space-y-2">
+                <span className="text-xs font-semibold text-primary">Stockroom Specification</span>
+                <p className="font-display text-2xl text-ink">{product.name}</p>
+                <p className="text-sm text-ink-muted">{product.description}</p>
+              </div>
+              <dl className="grid grid-cols-2 gap-3 border-t border-border pt-4 text-xs">
+                <div>
+                  <dt className="text-ink-muted">Category</dt>
+                  <dd className="mt-0.5 font-semibold text-ink">{categoryName}</dd>
+                </div>
+                <div>
+                  <dt className="text-ink-muted">Reference</dt>
+                  <dd className="mt-0.5 font-semibold text-ink tabular-nums">
+                    #{String(product._id).slice(-8).toUpperCase()}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-ink-muted">On-hand Stock</dt>
+                  <dd className="mt-0.5 font-semibold text-ink tabular-nums">{maxStock}</dd>
+                </div>
+                <div>
+                  <dt className="text-ink-muted">Fulfillment</dt>
+                  <dd className="mt-0.5 font-semibold text-ink">STOW Dispatch</dd>
+                </div>
+              </dl>
+            </div>
+          }
         />
 
         <div className="flex flex-col justify-between gap-6">

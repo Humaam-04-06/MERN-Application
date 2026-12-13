@@ -215,7 +215,8 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     renderAppAt('/');
 
     expect(await screen.findByRole('heading', { level: 1, name: /stow/i })).toBeInTheDocument();
-    expect(screen.getAllByRole('navigation')).toHaveLength(1);
+    expect(screen.getAllByRole('navigation', { name: 'Primary navigation' })).toHaveLength(1);
+    expect(screen.getByRole('navigation', { name: 'Footer navigation' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /browse catalog/i })).toHaveAttribute('href', '/products');
     expect(screen.getByRole('main')).not.toHaveClass('max-w-7xl');
     expect(scrollSpy).toHaveBeenCalledWith(0, 0);
@@ -243,5 +244,11 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     expect(
       screen.getByRole('heading', { level: 2, name: /two desks, one shared ledger/i })
     ).toBeInTheDocument();
+
+    // Fifth landing section (Phase L3): Scroll-scrubbed freight & STOW services strip
+    expect(
+      screen.getByRole('heading', { level: 2, name: /every item your stockroom moves/i })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('contentinfo', { name: 'Site footer' })).toBeInTheDocument();
   });
 });

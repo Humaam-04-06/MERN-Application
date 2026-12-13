@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { ThemeContext } from '../../context/ThemeContext.jsx';
 import { Navbar } from './Navbar.jsx';
+import { SiteFooter } from './SiteFooter.jsx';
 
 export function AppLayout() {
   const themeCtx = useContext(ThemeContext);
@@ -36,14 +37,7 @@ export function AppLayout() {
         <Outlet />
       </main>
 
-      <footer className="border-t border-border bg-surface-muted/60">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-5 text-sm text-ink-muted sm:flex-row sm:px-6">
-          <span className="font-display text-base text-ink">
-            STOW Inventory &amp; Orders
-          </span>
-          <span>MERN Stack Order &amp; Inventory Platform</span>
-        </div>
-      </footer>
+      <SiteFooter />
 
       <Toaster richColors position="top-right" theme={toastTheme} />
     </div>

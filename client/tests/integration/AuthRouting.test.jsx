@@ -241,6 +241,11 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     expect(screen.getByRole('main')).not.toHaveClass('max-w-7xl');
     expect(scrollSpy).toHaveBeenCalledWith(0, 0);
 
+    // Product & logo loop band directly below hero
+    expect(
+      screen.getByRole('heading', { level: 2, name: /moving across the shelves/i })
+    ).toBeInTheDocument();
+
     // Second landing section: InfiniteMenu STOW interactive globe with distinct routes
     expect(screen.getByRole('region', { name: /explore stow workflows/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /live stockroom/i })).toBeInTheDocument();

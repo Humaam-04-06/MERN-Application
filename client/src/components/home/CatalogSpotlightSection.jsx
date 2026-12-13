@@ -6,20 +6,11 @@ import { Link } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext.jsx';
 import { useFocusPreservingSelection } from '../../hooks/useFocusPreservingSelection.js';
 import { api } from '../../lib/api.js';
+import { formatPrice } from '../../lib/formatters.js';
 import { sanitizeImageUrl } from '../../lib/sanitizeUrl.js';
 import { Button } from '../ui/Button.jsx';
 
-const PRICE_FORMATTER = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-});
-
 const MAX_SPOTLIGHT_CATEGORIES = 6;
-
-function formatPrice(value) {
-  const num = Number(value);
-  return Number.isFinite(num) ? PRICE_FORMATTER.format(num) : '$0.00';
-}
 
 function ProductImage({ imageUrl, name, isFeatured }) {
   const candidateSrc = sanitizeImageUrl(imageUrl);

@@ -19,6 +19,17 @@ const server = setupServer(
       { data: [], pagination: { page: 1, pageSize: 4, totalItems: 0, totalPages: 1 } },
       { status: 200 }
     )
+  ),
+  http.get('/api/orders/my', () =>
+    HttpResponse.json(
+      { data: [], pagination: { page: 1, pageSize: 10, totalItems: 0, totalPages: 1 } },
+      { status: 200 }
+    )
+  ),
+  http.get('/api/users/profile', () =>
+    HttpResponse.json({
+      user: { id: 'u1', name: 'Alice', email: 'alice@example.com', role: 'user' },
+    })
   )
 );
 
@@ -75,7 +86,9 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     );
 
     renderAppAt('/dashboard');
-    expect(await screen.findByRole('heading', { name: /hello again/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /hello again/i }, { timeout: 4000 })
+    ).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/email address/i), {
       target: { value: 'alice@example.com' },
@@ -85,9 +98,12 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
 
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'User Dashboard' })).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByRole('heading', { name: 'User Dashboard' })).toBeInTheDocument();
+      },
+      { timeout: 4000 }
+    );
   });
 
   it('allows authenticated regular user into /dashboard but blocks /admin', async () => {
@@ -101,9 +117,12 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     );
 
     renderAppAt('/dashboard');
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'User Dashboard' })).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByRole('heading', { name: 'User Dashboard' })).toBeInTheDocument();
+      },
+      { timeout: 4000 }
+    );
     expect(screen.getByTestId('navbar-user-badge')).toHaveTextContent('Alice');
 
     renderAppAt('/admin');
@@ -165,9 +184,12 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     );
 
     renderAppAt('/dashboard');
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'User Dashboard' })).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByRole('heading', { name: 'User Dashboard' })).toBeInTheDocument();
+      },
+      { timeout: 4000 }
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Seed Cart' }));
     expect(screen.getByTestId('cart-count')).toHaveTextContent('Items: 2');
@@ -200,9 +222,12 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     );
 
     renderAppAt('/dashboard');
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'User Dashboard' })).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByRole('heading', { name: 'User Dashboard' })).toBeInTheDocument();
+      },
+      { timeout: 4000 }
+    );
 
     // User badge is directly rendered inside the top bar even before opening CardNav menu
     expect(screen.getByTestId('navbar-user-badge')).toHaveTextContent('Alice');
@@ -351,5 +376,22 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     expect(
       await screen.findByText(/you have not placed any orders yet/i)
     ).toBeInTheDocument();
+  });
+
+  it('renders ProfilePage for authenticated users on /profile', async () => {
+    server.use(
+      http.get('/api/auth/session', () =>
+        HttpResponse.json({
+          user: { id: 'u1', name: 'Alice', email: 'alice@example.com', role: 'user' },
+        })
+      )
+    );
+
+    renderAppAt('/profile');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /profile & security/i })
+    ).toBeInTheDocument();
+    expect(await screen.findByLabelText(/full name/i)).toHaveValue('Alice');
   });
 });

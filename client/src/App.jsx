@@ -43,6 +43,12 @@ const OrdersPage = lazy(() =>
 const OrderDetailPage = lazy(() =>
   import('./pages/OrderDetailPage.jsx').then((m) => ({ default: m.OrderDetailPage }))
 );
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage.jsx').then((m) => ({ default: m.DashboardPage }))
+);
+const ProfilePage = lazy(() =>
+  import('./pages/ProfilePage.jsx').then((m) => ({ default: m.ProfilePage }))
+);
 
 function PagePlaceholder({ title }) {
   return (
@@ -85,10 +91,10 @@ export function AppRoutes() {
         <Route path="/cart" element={<CartPage />} />
 
         <Route element={<ProtectedRoute />}>
-          <Route path="/dashboard" element={<PagePlaceholder title="User Dashboard" />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/orders/:id" element={<OrderDetailPage />} />
-          <Route path="/profile" element={<PagePlaceholder title="Profile & Security" />} />
+          <Route path="/profile" element={<ProfilePage />} />
         </Route>
 
         <Route element={<AdminRoute />}>

@@ -43,4 +43,5 @@ if (typeof HTMLCanvasElement !== 'undefined') {
 
 afterEach(() => {
   cleanup();
+  window.sessionStorage?.clear();
 });

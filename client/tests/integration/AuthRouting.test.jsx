@@ -317,4 +317,14 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('main')).toHaveClass('max-w-7xl');
   });
+
+  it('renders CartPage inside the contained layout on /cart', async () => {
+    renderAppAt('/cart');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /shopping cart/i })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/your stockroom cart is empty/i)).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveClass('max-w-7xl');
+  });
 });

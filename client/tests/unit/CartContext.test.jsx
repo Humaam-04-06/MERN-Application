@@ -66,4 +66,40 @@ describe('CartContext (unit)', () => {
     expect(result.current.items).toHaveLength(0);
     expect(result.current.subtotal).toBe(0);
   });
+
+  it('persists safe cart lines across remounts, enforces max 1000 units per SKU, and reconciles live stock/price', () => {
+    const first = renderHook(() => useCart(), { wrapper });
+
+    let overflowRes;
+    act(() => {
+      overflowRes = first.result.current.addItem(
+        { _id: '65f2b0000000000000000301', name: 'Bulk Envelope Box', price: 20, stock: 2500 },
+        1200
+      );
+    });
+    expect(overflowRes).toEqual({ added: true, quantity: 1000, capped: true });
+    first.unmount();
+
+    const remounted = renderHook(() => useCart(), { wrapper });
+    expect(remounted.result.current.items).toHaveLength(1);
+    expect(remounted.result.current.items[0].quantity).toBe(1000);
+
+    let reconciliation;
+    act(() => {
+      reconciliation = remounted.result.current.reconcileProducts([
+        {
+          _id: '65f2b0000000000000000301',
+          name: 'Bulk Envelope Box',
+          price: 22.5,
+          stock: 4,
+          isActive: true,
+        },
+      ]);
+    });
+
+    expect(reconciliation.changed).toBe(true);
+    expect(remounted.result.current.items[0].price).toBe(22.5);
+    expect(remounted.result.current.items[0].stock).toBe(4);
+    expect(remounted.result.current.items[0].quantity).toBe(4);
+  });
 });

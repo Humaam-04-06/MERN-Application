@@ -34,6 +34,9 @@ const ProductsPage = lazy(() =>
 const ProductDetailPage = lazy(() =>
   import('./pages/ProductDetailPage.jsx').then((m) => ({ default: m.ProductDetailPage }))
 );
+const CartPage = lazy(() =>
+  import('./pages/CartPage.jsx').then((m) => ({ default: m.CartPage }))
+);
 
 function PagePlaceholder({ title }) {
   return (
@@ -73,7 +76,7 @@ export function AppRoutes() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
-        <Route path="/cart" element={<PagePlaceholder title="Shopping Cart" />} />
+        <Route path="/cart" element={<CartPage />} />
 
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<PagePlaceholder title="User Dashboard" />} />

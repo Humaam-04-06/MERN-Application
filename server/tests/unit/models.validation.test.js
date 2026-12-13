@@ -141,6 +141,32 @@ describe('Mongoose schema validation rules (unit)', () => {
       imageUrl: 'https://res.cloudinary.com/demo/image/upload/lamp.jpg',
     });
     expect(await getValidationErrors(safeProduct)).toBeNull();
+
+    const safeLocalProduct = new Product({
+      name: 'Olive Tote',
+      description: 'Storage bin',
+      price: 34,
+      stock: 10,
+      category: new mongoose.Types.ObjectId(),
+      imageUrl: '/catalog/olive-tote.jpg',
+    });
+    expect(await getValidationErrors(safeLocalProduct)).toBeNull();
+
+    for (const badPath of [
+      '/catalog/../../secret.jpg',
+      '//catalog/olive-tote.jpg',
+      '/catalog/olive-tote.jpg?x=1',
+    ]) {
+      const badLocal = new Product({
+        name: 'Bad Path',
+        description: 'Invalid path',
+        price: 10,
+        stock: 1,
+        category: new mongoose.Types.ObjectId(),
+        imageUrl: badPath,
+      });
+      expect((await getValidationErrors(badLocal)).imageUrl).toBeDefined();
+    }
   });
 
   it('rejects Order when totalAmount does not match items sum and supports statusHistory.changedBy', async () => {

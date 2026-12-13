@@ -25,8 +25,11 @@ function isPrivateOrLocalHostname(hostname) {
   );
 }
 
+const SAFE_LOCAL_CATALOG_PATH = /^\/catalog\/[a-z0-9-]+\.(?:jpg|jpeg|png|webp)$/i;
+
 function isSafeImageUrl(value) {
   if (value === '' || value === undefined) return true;
+  if (SAFE_LOCAL_CATALOG_PATH.test(String(value).trim())) return true;
   try {
     const parsed = new URL(value);
     if (parsed.protocol !== 'https:') return false;
@@ -77,7 +80,7 @@ const productSchema = new mongoose.Schema(
       default: '',
       validate: {
         validator: isSafeImageUrl,
-        message: 'Image URL must be an empty string or a valid public HTTPS URL',
+        message: 'Image URL must be empty, a safe /catalog path, or a valid public HTTPS URL',
       },
     },
     imagePublicId: {

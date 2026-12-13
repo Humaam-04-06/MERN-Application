@@ -139,6 +139,93 @@ export function resolveSafeRedirect(rawFrom, role = 'user') {
   }
 }
 
+export const PASSWORD_POLICY_HINT =
+  'Use 8+ characters with an uppercase letter, lowercase letter, and number (max 72 bytes).';
+
+export const PENDING_VERIFICATION_STORAGE_KEY = 'stow_pending_verification_email';
+
+const TOKEN_PATTERN = /^[A-Za-z0-9_-]{32,256}$/;
+
+/** Reads any saved pending verification email safely from sessionStorage. */
+export function readPendingVerificationEmail() {
+  try {
+    return window.sessionStorage.getItem(PENDING_VERIFICATION_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+/** Saves or clears pending verification email safely in sessionStorage. */
+export function writePendingVerificationEmail(email) {
+  try {
+    if (email) {
+      window.sessionStorage.setItem(PENDING_VERIFICATION_STORAGE_KEY, email);
+    } else {
+      window.sessionStorage.removeItem(PENDING_VERIFICATION_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore restricted sessionStorage environments
+  }
+}
+
+/** Clears saved pending verification email safely from sessionStorage. */
+export function clearPendingVerificationEmail() {
+  writePendingVerificationEmail('');
+}
+
+/** Formats API error messages cleanly while highlighting 429 rate-limit wait times. */
+export function formatRateLimitOrApiError(err, fallbackMsg) {
+  if (err?.response?.status === 429) {
+    return (
+      err?.response?.data?.error?.message ||
+      'Too many requests. Please wait a few minutes and try again.'
+    );
+  }
+  return err?.response?.data?.error?.message || fallbackMsg;
+}
+
+/** Checks whether an email verification or password reset token is URL-safe and within 32–256 chars. */
+export function isValidOpaqueToken(raw) {
+  return TOKEN_PATTERN.test(String(raw || '').trim());
+}
+
+/** Shared client-side password & confirmation validation matching server passwordField. */
+export function validatePasswordRules(
+  password,
+  confirmPassword,
+  { passwordInputId = 'reg-password', confirmInputId = 'reg-confirm-password' } = {}
+) {
+  if (password.length < 8) {
+    return {
+      field: 'password',
+      inputId: passwordInputId,
+      error: 'Password must be at least 8 characters.',
+    };
+  }
+  if (new TextEncoder().encode(password).length > 72) {
+    return {
+      field: 'password',
+      inputId: passwordInputId,
+      error: 'Password must be at most 72 bytes.',
+    };
+  }
+  if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password)) {
+    return {
+      field: 'password',
+      inputId: passwordInputId,
+      error: 'Password must include an uppercase letter, a lowercase letter, and a number.',
+    };
+  }
+  if (password !== confirmPassword) {
+    return {
+      field: 'confirmPassword',
+      inputId: confirmInputId,
+      error: 'Passwords do not match.',
+    };
+  }
+  return null;
+}
+
 /** Handles Google/GitHub OAuth click, gating behind VITE_ENABLE_OAUTH until configured. */
 export function triggerOAuthProvider({ providerName, verb = 'Sign in', setErrorMsg, setStatusNote }) {
   setErrorMsg('');

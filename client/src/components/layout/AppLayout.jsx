@@ -5,7 +5,14 @@ import { ThemeContext } from '../../context/ThemeContext.jsx';
 import { Navbar } from './Navbar.jsx';
 import { SiteFooter } from './SiteFooter.jsx';
 
-const FULL_BLEED_PATHS = new Set(['/', '/login', '/register']);
+const FULL_BLEED_PATHS = new Set([
+  '/',
+  '/login',
+  '/register',
+  '/verify-email',
+  '/forgot-password',
+  '/reset-password',
+]);
 
 export function AppLayout() {
   const themeCtx = useContext(ThemeContext);

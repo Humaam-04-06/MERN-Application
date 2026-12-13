@@ -6,37 +6,22 @@ import { toast } from 'sonner';
 import {
   AuthPasswordField,
   AuthSplitLayout,
+  clearPendingVerificationEmail,
   EMAIL_PATTERN,
+  formatRateLimitOrApiError,
   OAuthProviderGroup,
+  PASSWORD_POLICY_HINT,
+  readPendingVerificationEmail,
   resolveSafeRedirect,
   triggerOAuthProvider,
+  validatePasswordRules,
+  writePendingVerificationEmail,
 } from '../components/auth/AuthSplitLayout.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../lib/api.js';
 
-const PENDING_VERIFICATION_KEY = 'stow_pending_verification_email';
 const PHONE_PATTERN = /^[+\d\s().-]{5,30}$/;
-
-function readPendingEmail() {
-  try {
-    return window.sessionStorage.getItem(PENDING_VERIFICATION_KEY) || '';
-  } catch {
-    return '';
-  }
-}
-
-function writePendingEmail(email) {
-  try {
-    if (email) {
-      window.sessionStorage.setItem(PENDING_VERIFICATION_KEY, email);
-    } else {
-      window.sessionStorage.removeItem(PENDING_VERIFICATION_KEY);
-    }
-  } catch {
-    // Ignore restricted sessionStorage environments
-  }
-}
 
 function validateRegistration({ name, email, phone, password, confirmPassword }) {
   const trimmedName = name.trim();
@@ -66,34 +51,9 @@ function validateRegistration({ name, email, phone, password, confirmPassword })
     };
   }
 
-  if (password.length < 8) {
-    return {
-      field: 'password',
-      inputId: 'reg-password',
-      error: 'Password must be at least 8 characters.',
-    };
-  }
-  if (new TextEncoder().encode(password).length > 72) {
-    return {
-      field: 'password',
-      inputId: 'reg-password',
-      error: 'Password must be at most 72 bytes.',
-    };
-  }
-  if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password)) {
-    return {
-      field: 'password',
-      inputId: 'reg-password',
-      error: 'Password must include an uppercase letter, a lowercase letter, and a number.',
-    };
-  }
-
-  if (password !== confirmPassword) {
-    return {
-      field: 'confirmPassword',
-      inputId: 'reg-confirm-password',
-      error: 'Passwords do not match.',
-    };
+  const passwordErr = validatePasswordRules(password, confirmPassword);
+  if (passwordErr) {
+    return passwordErr;
   }
 
   const payload = {
@@ -113,7 +73,7 @@ export function RegisterPage() {
   const location = useLocation();
   const emailInputRef = useRef(null);
 
-  const initialPendingEmail = readPendingEmail();
+  const initialPendingEmail = readPendingVerificationEmail();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -136,7 +96,7 @@ export function RegisterPage() {
 
   useEffect(() => {
     if (auth.user) {
-      writePendingEmail('');
+      clearPendingVerificationEmail();
     }
   }, [auth.user]);
 
@@ -170,7 +130,7 @@ export function RegisterPage() {
     setSubmitting(true);
     try {
       const res = await api.post('/auth/register', check.payload);
-      writePendingEmail(check.payload.email);
+      writePendingVerificationEmail(check.payload.email);
       setRegisteredEmail(check.payload.email);
       setPassword('');
       setConfirmPassword('');
@@ -184,7 +144,7 @@ export function RegisterPage() {
         setConflictEmail(check.payload.email);
         setInvalidField('email');
       }
-      setErrorMsg(apiErr?.message || 'Unable to create account right now.');
+      setErrorMsg(formatRateLimitOrApiError(err, 'Unable to create account right now.'));
     } finally {
       setSubmitting(false);
     }
@@ -204,16 +164,14 @@ export function RegisterPage() {
       setStatusNote(msg);
       toast.success(msg);
     } catch (err) {
-      setErrorMsg(
-        err?.response?.data?.error?.message || 'Unable to resend verification email.'
-      );
+      setErrorMsg(formatRateLimitOrApiError(err, 'Unable to resend verification email.'));
     } finally {
       setResending(false);
     }
   };
 
   const handleUseDifferentEmail = () => {
-    writePendingEmail('');
+    clearPendingVerificationEmail();
     setStep('form');
     setRegisteredEmail('');
     setConflictEmail('');
@@ -381,8 +339,7 @@ export function RegisterPage() {
               invalid={invalidField === 'password'}
               hint={
                 <p id="reg-password-hint" className="mt-1.5 text-xs text-ink-muted">
-                  Use 8+ characters with an uppercase letter, lowercase letter, and number (max 72
-                  bytes).
+                  {PASSWORD_POLICY_HINT}
                 </p>
               }
             />

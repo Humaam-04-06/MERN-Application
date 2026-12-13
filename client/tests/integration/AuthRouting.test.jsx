@@ -290,4 +290,22 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
       )
     ).toBe(true);
   });
+
+  it('renders full-bleed recovery routes for /verify-email, /forgot-password, and /reset-password', async () => {
+    renderAppAt('/forgot-password');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /forgot your password/i })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('main')).not.toHaveClass('max-w-7xl');
+
+    renderAppAt('/verify-email');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /verification required/i })
+    ).toBeInTheDocument();
+
+    renderAppAt('/reset-password');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /invalid reset link/i })
+    ).toBeInTheDocument();
+  });
 });

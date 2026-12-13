@@ -19,6 +19,15 @@ const LoginPage = lazy(() =>
 const RegisterPage = lazy(() =>
   import('./pages/RegisterPage.jsx').then((m) => ({ default: m.RegisterPage }))
 );
+const VerifyEmailPage = lazy(() =>
+  import('./pages/VerifyEmailPage.jsx').then((m) => ({ default: m.VerifyEmailPage }))
+);
+const ForgotPasswordPage = lazy(() =>
+  import('./pages/ForgotPasswordPage.jsx').then((m) => ({ default: m.ForgotPasswordPage }))
+);
+const ResetPasswordPage = lazy(() =>
+  import('./pages/ResetPasswordPage.jsx').then((m) => ({ default: m.ResetPasswordPage }))
+);
 
 function PagePlaceholder({ title }) {
   return (
@@ -54,10 +63,10 @@ export function AppRoutes() {
         <Route path="/products" element={<PagePlaceholder title="Product Catalog" />} />
         <Route path="/products/:id" element={<PagePlaceholder title="Product Details" />} />
         <Route path="/register" element={<RegisterPage />} />
-          <Route path="/verify-email" element={<PagePlaceholder title="Verify Email" />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/forgot-password" element={<PagePlaceholder title="Forgot Password" />} />
-        <Route path="/reset-password" element={<PagePlaceholder title="Reset Password" />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/cart" element={<PagePlaceholder title="Shopping Cart" />} />
 
         <Route element={<ProtectedRoute />}>

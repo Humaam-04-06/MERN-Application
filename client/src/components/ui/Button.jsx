@@ -105,6 +105,7 @@ function RouterAwareButton({
   disabled = false,
   onClick,
   children,
+  icon,
   style,
   inRouter,
   ...rest
@@ -237,6 +238,7 @@ function RouterAwareButton({
   const normalSpec = RADIAL_VARIANTS[variant] || RADIAL_VARIANTS.secondary;
   const sizeSpec = RADIAL_SIZE[size] || RADIAL_SIZE.md;
   const isExternal = Boolean(safeHref && /^https?:\/\//i.test(safeHref));
+  const fullWidthStyle = className?.includes('w-full') ? { width: '100%' } : undefined;
 
   return (
     <span
@@ -258,6 +260,20 @@ function RouterAwareButton({
         padding={sizeSpec.padding}
         colors={normalSpec.colors}
         border={normalSpec.border}
+        addIcon={Boolean(icon)}
+        gap={8}
+        icon={
+          icon
+            ? {
+                type: 'symbol',
+                symbol: icon,
+                side: 'left',
+                size: 16,
+                color: 'currentColor',
+                hoverColor: 'currentColor',
+              }
+            : undefined
+        }
         font={{
           fontFamily: 'var(--font-body)',
           fontWeight: 600,
@@ -266,6 +282,7 @@ function RouterAwareButton({
         }}
         style={{
           pointerEvents: disabled ? 'none' : 'auto',
+          ...fullWidthStyle,
           ...style,
         }}
       />

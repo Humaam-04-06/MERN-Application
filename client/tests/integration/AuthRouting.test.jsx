@@ -63,10 +63,30 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
   afterEach(() => server.resetHandlers());
   afterAll(() => server.close());
 
-  it('redirects unauthenticated visitors from /dashboard to /login', async () => {
+  it('redirects unauthenticated visitors from /dashboard to /login and signs in smoothly', async () => {
+    server.use(
+      http.get('/api/csrf-token', () => HttpResponse.json({ csrfToken: 'csrf-ok' })),
+      http.post('/api/auth/login', () =>
+        HttpResponse.json({
+          mfaRequired: false,
+          user: { id: 'u1', name: 'Alice', email: 'alice@example.com', role: 'user' },
+        })
+      )
+    );
+
     renderAppAt('/dashboard');
+    expect(await screen.findByRole('heading', { name: /hello again/i })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/email address/i), {
+      target: { value: 'alice@example.com' },
+    });
+    fireEvent.change(screen.getByLabelText(/^password$/i), {
+      target: { value: 'Password123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Login' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'User Dashboard' })).toBeInTheDocument();
     });
   });
 
@@ -129,7 +149,7 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent(/unable to verify/i);
     });
-    expect(screen.queryByRole('heading', { name: 'Login' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /hello again/i })).not.toBeInTheDocument();
   });
 
   it('closes CardNav menu and clears cart when authenticated user logs out', async () => {
@@ -191,7 +211,7 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     fireEvent.click(screen.getByRole('button', { name: /logout/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Login' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /hello again/i })).toBeInTheDocument();
     });
   });
 

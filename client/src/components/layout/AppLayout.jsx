@@ -5,11 +5,13 @@ import { ThemeContext } from '../../context/ThemeContext.jsx';
 import { Navbar } from './Navbar.jsx';
 import { SiteFooter } from './SiteFooter.jsx';
 
+const FULL_BLEED_PATHS = new Set(['/', '/login']);
+
 export function AppLayout() {
   const themeCtx = useContext(ThemeContext);
   const toastTheme = themeCtx?.theme ?? 'light';
   const { pathname } = useLocation();
-  const isFullBleed = pathname === '/';
+  const isFullBleed = FULL_BLEED_PATHS.has(pathname);
 
   useEffect(() => {
     window.scrollTo?.(0, 0);

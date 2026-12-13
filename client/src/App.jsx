@@ -13,6 +13,9 @@ import { queryClient } from './lib/queryClient.js';
 const HomePage = lazy(() =>
   import('./pages/HomePage.jsx').then((m) => ({ default: m.HomePage }))
 );
+const LoginPage = lazy(() =>
+  import('./pages/LoginPage.jsx').then((m) => ({ default: m.LoginPage }))
+);
 
 function PagePlaceholder({ title }) {
   return (
@@ -48,9 +51,9 @@ export function AppRoutes() {
         <Route path="/products" element={<PagePlaceholder title="Product Catalog" />} />
         <Route path="/products/:id" element={<PagePlaceholder title="Product Details" />} />
         <Route path="/register" element={<PagePlaceholder title="Register" />} />
-        <Route path="/verify-email" element={<PagePlaceholder title="Verify Email" />} />
-        <Route path="/login" element={<PagePlaceholder title="Login" />} />
-        <Route path="/forgot-password" element={<PagePlaceholder title="Forgot Password" />} />
+          <Route path="/verify-email" element={<PagePlaceholder title="Verify Email" />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/forgot-password" element={<PagePlaceholder title="Forgot Password" />} />
         <Route path="/reset-password" element={<PagePlaceholder title="Reset Password" />} />
         <Route path="/cart" element={<PagePlaceholder title="Shopping Cart" />} />
 

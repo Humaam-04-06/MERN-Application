@@ -1,4 +1,4 @@
-import { ArrowUpRight01Icon, PackageOpenIcon } from '@hugeicons/core-free-icons';
+import { ArrowUpRight01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useQuery } from '@tanstack/react-query';
 import { useContext, useState } from 'react';
@@ -7,44 +7,10 @@ import { AuthContext } from '../../context/AuthContext.jsx';
 import { useFocusPreservingSelection } from '../../hooks/useFocusPreservingSelection.js';
 import { api } from '../../lib/api.js';
 import { formatPrice } from '../../lib/formatters.js';
-import { sanitizeImageUrl } from '../../lib/sanitizeUrl.js';
 import { Button } from '../ui/Button.jsx';
+import { ProductImage } from '../ui/ProductImage.jsx';
 
 const MAX_SPOTLIGHT_CATEGORIES = 6;
-
-function ProductImage({ imageUrl, name, isFeatured }) {
-  const candidateSrc = sanitizeImageUrl(imageUrl);
-  const [failedSrc, setFailedSrc] = useState('');
-  const safeSrc = candidateSrc && failedSrc !== candidateSrc ? candidateSrc : '';
-
-  return (
-    <div
-      className={
-        isFeatured
-          ? 'relative aspect-[4/3] w-full overflow-hidden bg-surface-muted sm:aspect-auto sm:h-full sm:min-h-[260px]'
-          : 'relative aspect-[4/3] w-full overflow-hidden bg-surface-muted'
-      }
-    >
-      {safeSrc ? (
-        <img
-          src={safeSrc}
-          alt={name}
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailedSrc(candidateSrc)}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        <div
-          className="flex h-full w-full items-center justify-center text-ink-muted"
-          aria-hidden="true"
-        >
-          <HugeiconsIcon icon={PackageOpenIcon} size={32} strokeWidth={1.5} />
-        </div>
-      )}
-    </div>
-  );
-}
 
 function SpotlightSkeleton() {
   return (
@@ -238,7 +204,11 @@ export function CatalogSpotlightSection() {
                     <ProductImage
                       imageUrl={product.imageUrl}
                       name={product.name}
-                      isFeatured={isFeatured}
+                      className={
+                        isFeatured
+                          ? 'relative aspect-[4/3] w-full overflow-hidden bg-surface-muted sm:aspect-auto sm:h-full sm:min-h-[260px]'
+                          : 'relative aspect-[4/3] w-full overflow-hidden bg-surface-muted'
+                      }
                     />
 
                     <div className="flex flex-1 flex-col justify-between gap-4 p-5">

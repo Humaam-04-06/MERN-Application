@@ -42,3 +42,68 @@ h4 {
     scroll-behavior: auto !important;
   }
 }
+
+/* Theme-aligned SweetAlert2 styles */
+.stow-swal-popup {
+  border-radius: var(--radius-lg) !important;
+  border: 1px solid var(--color-border) !important;
+  background: var(--color-surface) !important;
+  color: var(--color-ink) !important;
+  font-family: var(--font-body) !important;
+  box-shadow: var(--shadow-lg) !important;
+}
+
+.stow-swal-title {
+  font-family: var(--font-display) !important;
+  color: var(--color-ink) !important;
+  font-size: 1.5rem !important;
+}
+
+.stow-swal-html {
+  color: var(--color-ink-muted) !important;
+}
+
+.stow-swal-actions {
+  gap: 0.65rem !important;
+}
+
+.stow-swal-confirm {
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-primary-ink);
+  font-weight: 600;
+  padding: 0.6rem 1.2rem;
+  cursor: pointer;
+}
+
+.stow-swal-confirm:hover {
+  background: var(--color-primary-hover);
+}
+
+.stow-swal-confirm--danger {
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--color-danger);
+  color: var(--palette-cornsilk);
+  font-weight: 600;
+  padding: 0.6rem 1.2rem;
+  cursor: pointer;
+}
+
+.stow-swal-cancel {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+  color: var(--color-ink);
+  font-weight: 600;
+  padding: 0.6rem 1.2rem;
+  cursor: pointer;
+}
+
+.stow-swal-confirm:focus-visible,
+.stow-swal-confirm--danger:focus-visible,
+.stow-swal-cancel:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

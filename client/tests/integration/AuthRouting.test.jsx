@@ -308,4 +308,13 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
       await screen.findByRole('heading', { level: 1, name: /invalid reset link/i })
     ).toBeInTheDocument();
   });
+
+  it('renders ProductsPage inside the contained layout on /products', async () => {
+    renderAppAt('/products');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /product catalog/i })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveClass('max-w-7xl');
+  });
 });

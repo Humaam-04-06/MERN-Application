@@ -125,7 +125,7 @@ export function ProductLoopSection() {
     queryKey: ['landing-products-loop'],
     queryFn: async () => {
       const res = await api.get('/products', {
-        params: { page: 1, limit: 12, isActive: true },
+        params: { page: 1, pageSize: 12 },
       });
       return Array.isArray(res.data?.data) ? res.data.data : [];
     },

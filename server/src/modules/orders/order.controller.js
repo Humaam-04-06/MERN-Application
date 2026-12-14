@@ -1,3 +1,5 @@
+import { generateOrderInvoicePdf } from '../../utils/invoicePdf.js';
+
 export function createOrderController(orderService) {
   return {
     placeOrder: async (req, res, next) => {
@@ -33,6 +35,29 @@ export function createOrderController(orderService) {
           req.validated.params.id
         );
         res.status(200).json({ order });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    downloadInvoice: async (req, res, next) => {
+      try {
+        const order = await orderService.getOrderById(
+          req.user,
+          req.validated.params.id
+        );
+        const pdfBuffer = await generateOrderInvoicePdf(order);
+        const safeNum = String(order.orderNumber || order._id || 'order').replace(
+          /[^a-zA-Z0-9._-]/g,
+          ''
+        );
+        res.set({
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': `attachment; filename="stow-invoice-${safeNum}.pdf"`,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.status(200).send(pdfBuffer);
       } catch (err) {
         next(err);
       }

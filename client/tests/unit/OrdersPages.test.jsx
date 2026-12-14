@@ -3,7 +3,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Toaster } from 'sonner';
 import { AuthProvider } from '../../src/context/AuthContext.jsx';
 import { CartProvider } from '../../src/context/CartContext.jsx';
 import { OrderDetailPage } from '../../src/pages/OrderDetailPage.jsx';
@@ -154,6 +155,7 @@ function renderOrderRoute(initialEntry) {
       <AuthProvider>
         <CartProvider>
           <MemoryRouter initialEntries={[initialEntry]}>
+            <Toaster />
             <Routes>
               <Route path="/orders" element={<OrdersPage />} />
               <Route path="/orders/:id" element={<OrderDetailPage />} />
@@ -250,5 +252,73 @@ describe('Phase P3b OrdersPage & OrderDetailPage (unit)', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: /ORD-STOW-901/i })
     ).toBeInTheDocument();
+  });
+
+  it('downloads STOW PDF invoice from both /orders history cards and /orders/:id detail header', async () => {
+    const requestedInvoices = [];
+    server.use(
+      http.get('/api/orders/:id/invoice', ({ params }) => {
+        requestedInvoices.push(params.id);
+        return new HttpResponse(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/pdf' },
+        });
+      })
+    );
+
+    const createObjectUrlSpy = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockReturnValue('blob:stow-invoice-url');
+    const revokeObjectUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const anchorClickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+
+    renderOrderRoute('/orders');
+    const historyPdfBtn = await screen.findByRole('button', {
+      name: /download pdf invoice for ORD-STOW-901/i,
+    });
+    fireEvent.click(historyPdfBtn);
+
+    await waitFor(() => expect(requestedInvoices).toEqual([ORDER_1_ID]));
+    expect(createObjectUrlSpy).toHaveBeenCalled();
+    expect(anchorClickSpy).toHaveBeenCalled();
+    // Must not synchronously revoke object URL before the download finishes starting
+    expect(revokeObjectUrlSpy).not.toHaveBeenCalled();
+
+    renderOrderRoute(`/orders/${ORDER_2_ID}`);
+    const detailPdfBtn = await screen.findByRole('button', {
+      name: /download invoice pdf/i,
+    });
+    fireEvent.click(detailPdfBtn);
+
+    await waitFor(() => expect(requestedInvoices).toEqual([ORDER_1_ID, ORDER_2_ID]));
+    await waitFor(() => expect(revokeObjectUrlSpy).toHaveBeenCalledTimes(2), { timeout: 2000 });
+
+    createObjectUrlSpy.mockRestore();
+    revokeObjectUrlSpy.mockRestore();
+    anchorClickSpy.mockRestore();
+  });
+
+  it('extracts and announces Blob JSON errors when invoice PDF download fails', async () => {
+    server.use(
+      http.get('/api/orders/:id/invoice', () =>
+        new HttpResponse(
+          JSON.stringify({ error: { message: 'Invoice ledger temporarily locked' } }),
+          {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        )
+      )
+    );
+
+    renderOrderRoute('/orders');
+    const historyPdfBtn = await screen.findByRole('button', {
+      name: /download pdf invoice for ORD-STOW-901/i,
+    });
+    fireEvent.click(historyPdfBtn);
+
+    expect(await screen.findByText(/invoice ledger temporarily locked/i)).toBeInTheDocument();
   });
 });

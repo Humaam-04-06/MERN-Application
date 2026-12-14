@@ -436,5 +436,33 @@ describe('Phase 6 Orders, Atomic Stock Control & Admin Lifecycle (integration)',
       .expect(200);
     expect(searchOrders.body.data).toHaveLength(1);
     expect(searchOrders.body.data[0]._id).toBe(orderId);
+
+    // Owner and admin can download STOW PDF invoice; cross-user BOLA returns 404
+    const user2 = await loginAs(app, 'user2@example.com', 'StrongPassword1');
+    await request(app)
+      .get(`/api/orders/${orderId}/invoice`)
+      .set('Cookie', user2.cookies)
+      .expect(404);
+
+    const ownerPdf = await request(app)
+      .get(`/api/orders/${orderId}/invoice`)
+      .set('Cookie', user1.cookies)
+      .expect(200);
+    expect(ownerPdf.headers['content-type']).toContain('application/pdf');
+    expect(ownerPdf.headers['content-disposition']).toContain(
+      `attachment; filename="stow-invoice-${orderNum}.pdf"`
+    );
+    expect(ownerPdf.headers['cache-control']).toBe('no-store');
+    expect(ownerPdf.body.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    const invoiceRateLimit = ownerPdf.headers['ratelimit-policy'] || '';
+    const policyLimitMatch = /^(\d+);/.exec(invoiceRateLimit);
+    expect(policyLimitMatch).not.toBeNull();
+    expect(Number(policyLimitMatch[1])).toBeLessThanOrEqual(30);
+
+    const adminPdf = await request(app)
+      .get(`/api/orders/${orderId}/invoice`)
+      .set('Cookie', admin.cookies)
+      .expect(200);
+    expect(adminPdf.body.subarray(0, 5).toString('ascii')).toBe('%PDF-');
   });
 });

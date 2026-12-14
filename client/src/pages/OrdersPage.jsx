@@ -6,8 +6,10 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { Download } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { toast } from 'sonner';
 import { AccountSidebarShell } from '../components/account/AccountSidebarShell.jsx';
 import { ORDER_STATUS_OPTIONS, OrderStatusBadge } from '../components/orders/OrderStatusBadge.jsx';
 import { Button } from '../components/ui/Button.jsx';
@@ -15,6 +17,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { api } from '../lib/api.js';
 import { formatOrderDate, formatPrice } from '../lib/formatters.js';
+import { downloadOrderInvoice, extractInvoiceErrorMessage } from '../lib/orderInvoice.js';
 
 const PAGE_SIZE = 10;
 const MAX_ORDER_PAGE = 1000;
@@ -35,8 +38,22 @@ function OrdersSkeleton() {
 /** Lists authenticated customer orders with status filtering, item previews, and pagination. */
 export function OrdersPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [downloadingId, setDownloadingId] = useState(null);
   const auth = useAuth();
   const cart = useCart();
+
+  async function handleDownloadInvoice(order) {
+    const targetId = String(order._id);
+    setDownloadingId(targetId);
+    try {
+      const filename = await downloadOrderInvoice(order._id, order.orderNumber);
+      toast.success(`Downloaded ${filename}`);
+    } catch (err) {
+      toast.error(await extractInvoiceErrorMessage(err));
+    } finally {
+      setDownloadingId(null);
+    }
+  }
 
   const rawStatus = searchParams.get('status') || '';
   const activeStatus = ORDER_STATUS_OPTIONS.includes(rawStatus) ? rawStatus : '';
@@ -281,18 +298,31 @@ export function OrdersPage() {
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between gap-4 border-t border-border pt-3 sm:border-t-0 sm:pt-0">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 sm:border-t-0 sm:pt-0">
                       <span className="text-xl font-semibold text-ink tabular-nums">
                         {formatPrice(order.totalAmount)}
                       </span>
-                      <Link
-                        to={detailHref}
-                        aria-label={`Inspect order ${order.orderNumber}`}
-                        className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-border bg-bg px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:border-primary hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                      >
-                        Inspect
-                        <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} strokeWidth={1.8} aria-hidden="true" />
-                      </Link>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          aria-label={`Download PDF invoice for ${order.orderNumber}`}
+                          disabled={downloadingId === String(order._id)}
+                          icon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}
+                          onClick={() => handleDownloadInvoice(order)}
+                        >
+                          {downloadingId === String(order._id) ? 'Downloading...' : 'Download PDF'}
+                        </Button>
+                        <Link
+                          to={detailHref}
+                          aria-label={`Inspect order ${order.orderNumber}`}
+                          className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-border bg-bg px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:border-primary hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        >
+                          Inspect
+                          <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} strokeWidth={1.8} aria-hidden="true" />
+                        </Link>
+                      </div>
                     </div>
                   </article>
                 </li>

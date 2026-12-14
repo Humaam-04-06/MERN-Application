@@ -40,7 +40,7 @@ export function createApp({
     corsRejectDisallowed,
     hppMiddleware,
   } = createSecurityMiddleware(envConfig);
-  const { generalLimiter, authLimiter, oauthLimiter } = createRateLimiters(envConfig);
+  const { generalLimiter, authLimiter, oauthLimiter, invoiceLimiter } = createRateLimiters(envConfig);
   const { issueCsrfToken, verifyCsrf } = createCsrfMiddleware({
     secret: envConfig.CSRF_SECRET,
     isProd,
@@ -90,7 +90,7 @@ export function createApp({
   );
   app.use(
     '/api/orders',
-    createOrderRouter({ authMiddleware, mailer: activeMailer, logger })
+    createOrderRouter({ authMiddleware, mailer: activeMailer, logger, invoiceLimiter })
   );
   app.use(
     '/api/users',

@@ -290,6 +290,32 @@ describe('Phase P5b AdminOrdersPage & AdminUsersPage (unit)', () => {
     expect(screen.getByText(/birch crate/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /close dialog/i }));
 
+    // Verify admin can download STOW invoice PDF directly from AdminOrdersPage row
+    let adminInvoiceId = null;
+    server.use(
+      http.get('/api/orders/:id/invoice', ({ params }) => {
+        adminInvoiceId = params.id;
+        return new HttpResponse(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/pdf' },
+        });
+      })
+    );
+    const createObjectUrlSpy = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockReturnValue('blob:admin-stow-invoice');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const anchorClickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: /download pdf invoice for ORD-STOW-901/i })
+    );
+    await waitFor(() => expect(adminInvoiceId).toBe(ORDER_1_ID));
+    expect(createObjectUrlSpy).toHaveBeenCalled();
+    expect(anchorClickSpy).toHaveBeenCalled();
+
     const updateBtn = await screen.findByRole('button', { name: /update status for ORD-STOW-901/i });
     fireEvent.click(updateBtn);
 

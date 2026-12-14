@@ -7,8 +7,10 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Download } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { toast } from 'sonner';
 import { AdminSidebarShell } from '../../components/admin/AdminSidebarShell.jsx';
 import {
   ORDER_STATUS_OPTIONS,
@@ -25,6 +27,7 @@ import {
 } from '../../lib/adminValidation.js';
 import { api } from '../../lib/api.js';
 import { formatOrderDateTime, formatPrice } from '../../lib/formatters.js';
+import { downloadOrderInvoice, extractInvoiceErrorMessage } from '../../lib/orderInvoice.js';
 import { alertSuccess, confirmDialog } from '../../lib/sweetAlert.js';
 
 const PAGE_SIZE = 10;
@@ -57,6 +60,20 @@ export function AdminOrdersPage() {
   const [statusErrors, setStatusErrors] = useState({});
   const [statusServerError, setStatusServerError] = useState('');
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [downloadingOrderId, setDownloadingOrderId] = useState(null);
+
+  async function handleDownloadInvoice(order) {
+    const targetId = String(order._id);
+    setDownloadingOrderId(targetId);
+    try {
+      const filename = await downloadOrderInvoice(order._id, order.orderNumber);
+      toast.success(`Downloaded ${filename}`);
+    } catch (err) {
+      toast.error(await extractInvoiceErrorMessage(err));
+    } finally {
+      setDownloadingOrderId(null);
+    }
+  }
 
   const statusErrorRef = useRef(null);
   const nextStatusRef = useRef(null);
@@ -413,6 +430,17 @@ export function AdminOrdersPage() {
                         type="button"
                         variant="outline"
                         size="sm"
+                        aria-label={`Download PDF invoice for ${order.orderNumber}`}
+                        disabled={downloadingOrderId === String(order._id)}
+                        icon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}
+                        onClick={() => handleDownloadInvoice(order)}
+                      >
+                        {downloadingOrderId === String(order._id) ? 'Downloading...' : 'Download PDF'}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
                         aria-label={`Inspect order ${order.orderNumber}`}
                         icon={<HugeiconsIcon icon={ViewIcon} size={15} strokeWidth={1.8} />}
                         onClick={() => setInspectOrderId(String(order._id))}
@@ -497,9 +525,21 @@ export function AdminOrdersPage() {
             <div className="space-y-4 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                 <OrderStatusBadge status={inspectOrder.status} />
-                <span className="text-base font-semibold text-ink tabular-nums">
-                  {formatPrice(inspectOrder.totalAmount)}
-                </span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-base font-semibold text-ink tabular-nums">
+                    {formatPrice(inspectOrder.totalAmount)}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={downloadingOrderId === String(inspectOrder._id)}
+                    icon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}
+                    onClick={() => handleDownloadInvoice(inspectOrder)}
+                  >
+                    {downloadingOrderId === String(inspectOrder._id) ? 'Preparing PDF...' : 'Invoice PDF'}
+                  </Button>
+                </div>
               </div>
 
               <div>

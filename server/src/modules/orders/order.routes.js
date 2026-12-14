@@ -13,7 +13,7 @@ import {
 } from './order.schema.js';
 import { createOrderService } from './order.service.js';
 
-export function createOrderRouter({ authMiddleware, mailer, logger }) {
+export function createOrderRouter({ authMiddleware, mailer, logger, invoiceLimiter }) {
   const router = Router();
   const controller = createOrderController(
     createOrderService({ mailer, logger })
@@ -38,6 +38,14 @@ export function createOrderRouter({ authMiddleware, mailer, logger }) {
     requireRole('admin'),
     validateQuery(orderListQuerySchema),
     controller.listAllOrders
+  );
+  const invoiceMiddlewares = invoiceLimiter ? [invoiceLimiter] : [];
+  router.get(
+    '/:id/invoice',
+    requireAuth,
+    ...invoiceMiddlewares,
+    validateParams(orderIdParamSchema),
+    controller.downloadInvoice
   );
   router.get(
     '/:id',

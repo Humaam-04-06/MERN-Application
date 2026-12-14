@@ -1,7 +1,10 @@
 import { ArrowLeft01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useQuery } from '@tanstack/react-query';
+import { Download } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { toast } from 'sonner';
 import { AccountSidebarShell } from '../components/account/AccountSidebarShell.jsx';
 import {
   ORDER_TIMELINE_STEPS,
@@ -12,6 +15,7 @@ import { Button } from '../components/ui/Button.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../lib/api.js';
 import { formatOrderDateTime, formatPrice } from '../lib/formatters.js';
+import { downloadOrderInvoice, extractInvoiceErrorMessage } from '../lib/orderInvoice.js';
 import { OBJECT_ID_PATTERN } from '../lib/orderValidation.js';
 
 function sortChronologicalHistory(rawHistory) {
@@ -32,10 +36,23 @@ function sortChronologicalHistory(rawHistory) {
 /** Renders full order receipt, shipping destination, and status progression timeline. */
 export function OrderDetailPage() {
   const { id } = useParams();
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
   const auth = useAuth();
   const validId = OBJECT_ID_PATTERN.test(String(id || ''));
   const userId = auth.user?.id || auth.user?._id || '';
   const userScope = userId || 'anon';
+
+  async function handleDownloadInvoice(order) {
+    setDownloadingInvoice(true);
+    try {
+      const filename = await downloadOrderInvoice(order._id, order.orderNumber);
+      toast.success(`Downloaded ${filename}`);
+    } catch (err) {
+      toast.error(await extractInvoiceErrorMessage(err));
+    } finally {
+      setDownloadingInvoice(false);
+    }
+  }
 
   const { data: order, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['order-detail', userScope, id],
@@ -145,14 +162,26 @@ export function OrderDetailPage() {
           </p>
         </div>
 
-        <Button
-          asChild
-          variant="outline"
-          size="md"
-          icon={<HugeiconsIcon icon={ArrowLeft01Icon} size={15} strokeWidth={1.8} />}
-        >
-          <Link to="/orders">Back to orders</Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            disabled={downloadingInvoice}
+            icon={<Download className="h-4 w-4" aria-hidden="true" />}
+            onClick={() => handleDownloadInvoice(order)}
+          >
+            {downloadingInvoice ? 'Preparing PDF...' : 'Download Invoice PDF'}
+          </Button>
+          <Button
+            asChild
+            variant="outline"
+            size="md"
+            icon={<HugeiconsIcon icon={ArrowLeft01Icon} size={15} strokeWidth={1.8} />}
+          >
+            <Link to="/orders">Back to orders</Link>
+          </Button>
+        </div>
       </header>
 
       <section

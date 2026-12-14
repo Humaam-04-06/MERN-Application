@@ -48,5 +48,14 @@ export function createRateLimiters(envConfig) {
       res.redirect(302, `${primaryClientOrigin}/login?oauthError=rate_limited`),
   });
 
-  return { generalLimiter, authLimiter, oauthLimiter };
+  const invoiceLimiter = rateLimit({
+    windowMs: envConfig.RATE_LIMIT_WINDOW_MS,
+    limit: Math.max(15, Math.min(30, envConfig.AUTH_RATE_LIMIT_MAX * 3)),
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    validate,
+    handler: rateLimitHandler,
+  });
+
+  return { generalLimiter, authLimiter, oauthLimiter, invoiceLimiter };
 }

@@ -11,9 +11,9 @@ import { createCategoryService } from './category.service.js';
 export function createCategoryRouter({ authMiddleware }) {
   const router = Router();
   const controller = createCategoryController(createCategoryService());
-  const { requireAuth, requireRole } = authMiddleware;
+  const { requireAuth, optionalAuth, requireRole } = authMiddleware;
 
-  router.get('/', controller.list);
+  router.get('/', optionalAuth, controller.list);
   router.post(
     '/',
     requireAuth,

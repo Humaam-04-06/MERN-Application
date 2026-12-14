@@ -114,6 +114,8 @@ const productSchema = new mongoose.Schema(
 );
 
 productSchema.index({ name: 'text', description: 'text' });
+productSchema.index({ isActive: 1, category: 1, createdAt: -1 });
+productSchema.index({ isActive: 1, createdAt: -1 });
 
 export const Product =
   mongoose.models.Product || mongoose.model('Product', productSchema);

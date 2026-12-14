@@ -67,7 +67,10 @@ function clamp(value, min, max) {
 }
 
 function getPreferredVideoSrc(width = typeof window !== 'undefined' ? window.innerWidth : 1440) {
-  return width <= 900 ? SERVICES_VIDEO_720P : SERVICES_VIDEO_1080P;
+  const conn = typeof navigator !== 'undefined' ? navigator.connection : undefined;
+  const saveData = Boolean(conn?.saveData);
+  const slowNet = conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '2g';
+  return width <= 900 || saveData || slowNet ? SERVICES_VIDEO_720P : SERVICES_VIDEO_1080P;
 }
 
 function isReducedMotion() {
@@ -89,10 +92,27 @@ export function ServicesScrollSection() {
   const cardRefs = useRef([]);
 
   const [videoSrc, setVideoSrc] = useState(() => getPreferredVideoSrc());
+  const [nearScene, setNearScene] = useState(false);
   const [videoError, setVideoError] = useState(false);
   const [settled, setSettled] = useState(() =>
     typeof window !== 'undefined' ? isReducedMotion() : false
   );
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setNearScene(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '800px 0px' }
+    );
+    io.observe(track);
+    return () => io.disconnect();
+  }, []);
 
   useEffect(() => {
     const track = trackRef.current;
@@ -334,7 +354,7 @@ export function ServicesScrollSection() {
             poster={SERVICES_VIDEO_POSTER}
             muted
             playsInline
-            preload="auto"
+            preload={nearScene ? 'auto' : 'metadata'}
             autoPlay={false}
             onError={() => setVideoError(true)}
           />

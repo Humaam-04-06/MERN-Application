@@ -1,4 +1,5 @@
 import { AppError } from '../../middleware/errorHandler.js';
+import { applyCatalogCacheHeaders } from '../../utils/cacheHeaders.js';
 
 export function createProductController(productService) {
   return {
@@ -7,6 +8,7 @@ export function createProductController(productService) {
         const result = await productService.listProducts(req.validated.query, {
           isAdmin: req.user?.role === 'admin',
         });
+        applyCatalogCacheHeaders(req, res);
         res.status(200).json(result);
       } catch (err) {
         next(err);
@@ -19,6 +21,7 @@ export function createProductController(productService) {
           req.validated.params.id,
           { isAdmin: req.user?.role === 'admin' }
         );
+        applyCatalogCacheHeaders(req, res);
         res.status(200).json({ product });
       } catch (err) {
         next(err);

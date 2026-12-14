@@ -61,6 +61,8 @@ async function run() {
       }
     }
 
+    await Product.syncIndexes();
+
     logger.info(
       {
         categories: categoryIdsBySlug.size,

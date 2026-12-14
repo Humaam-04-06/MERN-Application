@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { sanitizeImageUrl } from '../../lib/sanitizeUrl.js';
+import { optimizeImageDelivery } from '../../lib/optimizeImage.js';
 import './TiltedCard.css';
 
 const FLIP_THRESHOLD = 6;
@@ -100,7 +100,7 @@ export const TiltedCard = ({
   const [innerFlipped, setInnerFlipped] = useState(false);
   const [failedSrc, setFailedSrc] = useState('');
 
-  const candidateImage = sanitizeImageUrl(imageSrc);
+  const { sourceSrcSet, sourceType, fallbackSrc: candidateImage } = optimizeImageDelivery(imageSrc);
   const activeImageSrc = candidateImage && failedSrc !== candidateImage ? candidateImage : '';
 
   const controlled = typeof flipped === 'boolean';
@@ -646,25 +646,28 @@ export const TiltedCard = ({
           inert={Boolean(flippable && isFlipped)}
         >
           {activeImageSrc && (
-            <img
-              className="tilted-card__img"
-              src={activeImageSrc}
-              alt={altText}
-              loading="lazy"
-              decoding="async"
-              draggable={false}
-              onError={() => {
-                setFailedSrc(candidateImage);
-                onImageError?.(candidateImage);
-              }}
-              style={{
-                '--tc-depth': -24,
-                top: `-${bleed}px`,
-                left: `-${bleed}px`,
-                width: `calc(100% + ${bleed * 2}px)`,
-                height: `calc(100% + ${bleed * 2}px)`,
-              }}
-            />
+            <picture style={{ display: 'contents' }}>
+              {sourceSrcSet && <source srcSet={sourceSrcSet} type={sourceType} />}
+              <img
+                className="tilted-card__img"
+                src={activeImageSrc}
+                alt={altText}
+                loading="lazy"
+                decoding="async"
+                draggable={false}
+                onError={() => {
+                  setFailedSrc(candidateImage);
+                  onImageError?.(candidateImage);
+                }}
+                style={{
+                  '--tc-depth': -24,
+                  top: `-${bleed}px`,
+                  left: `-${bleed}px`,
+                  width: `calc(100% + ${bleed * 2}px)`,
+                  height: `calc(100% + ${bleed * 2}px)`,
+                }}
+              />
+            </picture>
           )}
           {children}
           <span className="tilted-card__glare" aria-hidden="true" />

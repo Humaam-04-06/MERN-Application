@@ -13,6 +13,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/api.js';
 import { formatPrice } from '../../lib/formatters.js';
+import { optimizeImageDelivery } from '../../lib/optimizeImage.js';
 import { sanitizeImageUrl } from '../../lib/sanitizeUrl.js';
 import { Button } from '../ui/Button.jsx';
 import { LogoLoop } from '../ui/LogoLoop.jsx';
@@ -69,20 +70,28 @@ const STOW_MODULE_ITEMS = [
 ];
 
 function LoopThumb({ imageSrc, title, icon }) {
+  const { sourceSrcSet, sourceType, fallbackSrc } = optimizeImageDelivery(imageSrc, {
+    maxWidth: 160,
+  });
   const [failedSrc, setFailedSrc] = useState('');
-  const activeSrc = imageSrc && failedSrc !== imageSrc ? imageSrc : '';
+  const activeSrc = fallbackSrc && failedSrc !== fallbackSrc ? fallbackSrc : '';
 
   if (activeSrc) {
     return (
-      <img
-        src={activeSrc}
-        alt={title}
-        loading="lazy"
-        decoding="async"
-        draggable={false}
-        onError={() => setFailedSrc(imageSrc)}
-        className="h-7 w-7 shrink-0 rounded-[var(--radius-sm)] object-cover"
-      />
+      <picture className="inline-block h-7 w-7 shrink-0 overflow-hidden rounded-[var(--radius-sm)]">
+        {sourceSrcSet && <source srcSet={sourceSrcSet} type={sourceType} />}
+        <img
+          src={activeSrc}
+          alt={title}
+          width={28}
+          height={28}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onError={() => setFailedSrc(fallbackSrc)}
+          className="h-7 w-7 shrink-0 rounded-[var(--radius-sm)] object-cover"
+        />
+      </picture>
     );
   }
 

@@ -3,7 +3,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import heroStowArtwork from '../../assets/hero-stow.jpg';
+import heroStowArtwork from '../../assets/hero-stow.webp';
 import { Button } from '../ui/Button.jsx';
 import './HeroSection.css';
 

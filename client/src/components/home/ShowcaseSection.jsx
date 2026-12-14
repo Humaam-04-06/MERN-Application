@@ -1,9 +1,9 @@
 import { useContext, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import menuAdminImg from '../../assets/showcase/menu-admin.jpg';
-import menuCategoriesImg from '../../assets/showcase/menu-categories.jpg';
-import menuDispatchImg from '../../assets/showcase/menu-dispatch.jpg';
-import menuStockroomImg from '../../assets/showcase/menu-stockroom.jpg';
+import menuAdminImg from '../../assets/showcase/menu-admin.webp';
+import menuCategoriesImg from '../../assets/showcase/menu-categories.webp';
+import menuDispatchImg from '../../assets/showcase/menu-dispatch.webp';
+import menuStockroomImg from '../../assets/showcase/menu-stockroom.webp';
 import { ThemeContext } from '../../context/ThemeContext.jsx';
 import { sanitizeNavUrl } from '../../lib/sanitizeUrl.js';
 import InfiniteMenu from '../ui/InfiniteMenu.jsx';

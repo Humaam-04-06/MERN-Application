@@ -494,5 +494,23 @@ describe('Phase 5 Categories, Products & Secure Image Upload (integration)', () 
 
     const zeroDetail = await request(app).get(`/api/products/${pZero._id}`).expect(200);
     expect(zeroDetail.body.product.purchaseCount).toBe(0);
+
+    // Public catalog endpoints enable edge caching; authenticated/admin requests never cache publicly
+    const publicCats = await request(app).get('/api/categories').expect(200);
+    expect(publicCats.headers['cache-control']).toContain('public');
+    expect(publicCats.headers['cache-control']).toContain('s-maxage=30');
+    expect(popRes.headers['cache-control']).toContain('public');
+
+    const adminCats = await request(app)
+      .get('/api/categories')
+      .set('Cookie', admin.cookies)
+      .expect(200);
+    expect(adminCats.headers['cache-control']).toBe('private, no-store');
+
+    const adminProds = await request(app)
+      .get('/api/products?includeInactive=true')
+      .set('Cookie', admin.cookies)
+      .expect(200);
+    expect(adminProds.headers['cache-control']).toBe('private, no-store');
   });
 });

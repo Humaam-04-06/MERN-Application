@@ -82,6 +82,11 @@ describe('ProductLoopSection (unit)', () => {
       'src',
       'https://res.cloudinary.com/demo/image/upload/birch-bin.jpg'
     );
+    const pictureSource = imgs[0].closest('picture')?.querySelector('source');
+    expect(pictureSource).toHaveAttribute(
+      'srcset',
+      'https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_160,c_limit/birch-bin.jpg'
+    );
 
     // Broken remote thumbnail falls back gracefully instead of showing broken img icon
     fireEvent.error(imgs[0]);

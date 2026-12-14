@@ -1,8 +1,11 @@
+import { applyCatalogCacheHeaders } from '../../utils/cacheHeaders.js';
+
 export function createCategoryController(categoryService) {
   return {
-    list: async (_req, res, next) => {
+    list: async (req, res, next) => {
       try {
         const categories = await categoryService.listCategories();
+        applyCatalogCacheHeaders(req, res);
         res.status(200).json({ categories });
       } catch (err) {
         next(err);

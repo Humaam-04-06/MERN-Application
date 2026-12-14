@@ -76,20 +76,44 @@ describe('ServicesScrollSection (unit)', () => {
     const desktopVideo = screen.getByTestId('services-scroll-video');
     expect(desktopVideo).toHaveAttribute('src', SERVICES_VIDEO_1080P);
     expect(desktopVideo).toHaveAttribute('poster', SERVICES_VIDEO_POSTER);
+    expect(desktopVideo).toHaveAttribute('preload', 'metadata');
     expect(desktopVideo.autoplay).toBe(false);
     expect(desktopVideo.muted).toBe(true);
 
     unmount();
 
     setViewport(820, false);
-    render(
+    const { unmount: unmountCompact } = render(
       <MemoryRouter>
         <ServicesScrollSection />
       </MemoryRouter>
     );
-
     const compactVideo = screen.getByTestId('services-scroll-video');
     expect(compactVideo).toHaveAttribute('src', SERVICES_VIDEO_720P);
+    unmountCompact();
+
+    const originalConn = navigator.connection;
+    Object.defineProperty(navigator, 'connection', {
+      configurable: true,
+      value: { saveData: true, effectiveType: '4g' },
+    });
+    try {
+      setViewport(1440, false);
+      render(
+        <MemoryRouter>
+          <ServicesScrollSection />
+        </MemoryRouter>
+      );
+      expect(screen.getByTestId('services-scroll-video')).toHaveAttribute(
+        'src',
+        SERVICES_VIDEO_720P
+      );
+    } finally {
+      Object.defineProperty(navigator, 'connection', {
+        configurable: true,
+        value: originalConn,
+      });
+    }
   });
 
   it('renders reduced-motion settled state and calm fallback when video fails to load', () => {

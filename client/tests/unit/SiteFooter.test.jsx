@@ -1,3 +1,5 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -118,5 +120,15 @@ describe('SiteFooter interactive 3D depot (unit)', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Categories' }));
     expect(scrollSpy).toHaveBeenCalled();
     scrollSpy.mockRestore();
+  });
+
+  it('hides scrollbars cleanly on open .depot-card panels in DepotFooter.css', async () => {
+    const css = await fs.readFile(
+      path.join(process.cwd(), 'src/components/layout/DepotFooter.css'),
+      'utf8'
+    );
+    expect(css).toMatch(/\.depot-card\s*\{[\s\S]*scrollbar-width:\s*none;/);
+    expect(css).toMatch(/\.depot-card\s*\{[\s\S]*-ms-overflow-style:\s*none;/);
+    expect(css).toMatch(/\.depot-card::-webkit-scrollbar\s*\{[\s\S]*display:\s*none;/);
   });
 });

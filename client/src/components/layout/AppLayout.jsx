@@ -14,11 +14,16 @@ const FULL_BLEED_PATHS = new Set([
   '/reset-password',
 ]);
 
+const PORTAL_PREFIXES = ['/dashboard', '/orders', '/profile', '/admin'];
+
 export function AppLayout() {
   const themeCtx = useContext(ThemeContext);
   const toastTheme = themeCtx?.theme ?? 'light';
   const { pathname } = useLocation();
-  const isFullBleed = FULL_BLEED_PATHS.has(pathname);
+  const isPortal = PORTAL_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+  const isFullBleed = FULL_BLEED_PATHS.has(pathname) || isPortal;
 
   useEffect(() => {
     window.scrollTo?.(0, 0);
@@ -33,20 +38,22 @@ export function AppLayout() {
         Skip to main content
       </a>
 
-      <Navbar floating={isFullBleed} />
+      {!isPortal && <Navbar floating={isFullBleed} />}
 
       <main
         id="main-content"
         className={
-          isFullBleed
-            ? 'w-full flex-1'
-            : 'mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6'
+          isPortal
+            ? 'flex min-h-screen w-full flex-1 flex-col'
+            : isFullBleed
+              ? 'w-full flex-1'
+              : 'mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6'
         }
       >
         <Outlet />
       </main>
 
-      <SiteFooter />
+      {!isPortal && <SiteFooter />}
 
       <Toaster richColors position="top-right" theme={toastTheme} />
     </div>

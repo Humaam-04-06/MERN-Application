@@ -297,6 +297,9 @@ export function CartPage() {
         queryClient.invalidateQueries({ queryKey: ['landing-products'] }),
         queryClient.invalidateQueries({ queryKey: ['product-detail'] }),
         queryClient.invalidateQueries({ queryKey: ['my-orders'] }),
+        queryClient.invalidateQueries({ queryKey: ['my-orders-counts'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-orders'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] }),
       ]);
 
       const promptResult = await alertSuccess({

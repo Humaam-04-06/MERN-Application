@@ -2,6 +2,7 @@ import { ArrowLeft01Icon, Cancel01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
+import { AccountSidebarShell } from '../components/account/AccountSidebarShell.jsx';
 import {
   ORDER_TIMELINE_STEPS,
   OrderStatusBadge,
@@ -33,7 +34,8 @@ export function OrderDetailPage() {
   const { id } = useParams();
   const auth = useAuth();
   const validId = OBJECT_ID_PATTERN.test(String(id || ''));
-  const userScope = auth.user?.id || 'anon';
+  const userId = auth.user?.id || auth.user?._id || '';
+  const userScope = userId || 'anon';
 
   const { data: order, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['order-detail', userScope, id],
@@ -41,16 +43,18 @@ export function OrderDetailPage() {
       const res = await api.get(`/orders/${encodeURIComponent(id)}`);
       return res.data?.order || null;
     },
-    enabled: validId && Boolean(auth.user?.id),
+    enabled: validId && Boolean(userId),
     retry: false,
   });
 
   if (auth.isLoading || (validId && isLoading)) {
     return (
-      <div className="space-y-6 py-4" aria-busy="true" aria-label="Loading order details">
-        <div className="h-24 animate-pulse rounded-[var(--radius-lg)] border border-border bg-surface-muted" />
-        <div className="h-64 animate-pulse rounded-[var(--radius-lg)] border border-border bg-surface-muted" />
-      </div>
+      <AccountSidebarShell activePath="/orders">
+        <div className="space-y-6" aria-busy="true" aria-label="Loading order details">
+          <div className="h-24 animate-pulse rounded-[var(--radius-lg)] border border-border bg-surface-muted" />
+          <div className="h-64 animate-pulse rounded-[var(--radius-lg)] border border-border bg-surface-muted" />
+        </div>
+      </AccountSidebarShell>
     );
   }
 
@@ -63,43 +67,47 @@ export function OrderDetailPage() {
 
   if (isNotFound) {
     return (
-      <section className="mx-auto max-w-2xl py-8">
-        <div className="rounded-[var(--radius-lg)] border border-border bg-surface p-8 text-center">
-          <h1 className="font-display text-3xl text-ink">Order not found</h1>
-          <p className="mt-2 text-sm text-ink-muted">
-            {error?.response?.data?.error?.message ||
-              'This order could not be located or you do not have access to it.'}
-          </p>
-          <Button asChild variant="primary" size="md" className="mt-6">
-            <Link to="/orders">Back to order history</Link>
-          </Button>
-        </div>
-      </section>
+      <AccountSidebarShell activePath="/orders">
+        <section className="mx-auto max-w-2xl py-8">
+          <div className="rounded-[var(--radius-lg)] border border-border bg-surface p-8 text-center">
+            <h1 className="font-display text-3xl text-ink">Order not found</h1>
+            <p className="mt-2 text-sm text-ink-muted">
+              {error?.response?.data?.error?.message ||
+                'This order could not be located or you do not have access to it.'}
+            </p>
+            <Button asChild variant="primary" size="md" className="mt-6">
+              <Link to="/orders">Back to order history</Link>
+            </Button>
+          </div>
+        </section>
+      </AccountSidebarShell>
     );
   }
 
   if (isError) {
     return (
-      <section className="mx-auto max-w-2xl py-8">
-        <div
-          role="alert"
-          className="rounded-[var(--radius-lg)] border border-danger/40 bg-danger-soft p-8 text-center"
-        >
-          <h1 className="font-display text-2xl text-danger">Unable to load order</h1>
-          <p className="mt-2 text-sm text-danger">
-            {error?.response?.data?.error?.message ||
-              'A temporary server error prevented loading this order.'}
-          </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Button type="button" variant="outline" size="md" onClick={() => refetch()}>
-              Retry
-            </Button>
-            <Button asChild variant="primary" size="md">
-              <Link to="/orders">Back to orders</Link>
-            </Button>
+      <AccountSidebarShell activePath="/orders">
+        <section className="mx-auto max-w-2xl py-8">
+          <div
+            role="alert"
+            className="rounded-[var(--radius-lg)] border border-danger/40 bg-danger-soft p-8 text-center"
+          >
+            <h1 className="font-display text-2xl text-danger">Unable to load order</h1>
+            <p className="mt-2 text-sm text-danger">
+              {error?.response?.data?.error?.message ||
+                'A temporary server error prevented loading this order.'}
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Button type="button" variant="outline" size="md" onClick={() => refetch()}>
+                Retry
+              </Button>
+              <Button asChild variant="primary" size="md">
+                <Link to="/orders">Back to orders</Link>
+              </Button>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </AccountSidebarShell>
     );
   }
 
@@ -110,7 +118,8 @@ export function OrderDetailPage() {
   const activeStepIndex = ORDER_TIMELINE_STEPS.indexOf(order.status);
 
   return (
-    <section className="space-y-8 py-4" aria-labelledby="order-detail-heading">
+    <AccountSidebarShell activePath="/orders">
+      <section className="space-y-8" aria-labelledby="order-detail-heading">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
         <Link to="/products" className="hover:text-primary">
           Catalog
@@ -297,6 +306,7 @@ export function OrderDetailPage() {
           </address>
         </section>
       </div>
-    </section>
+      </section>
+    </AccountSidebarShell>
   );
 }

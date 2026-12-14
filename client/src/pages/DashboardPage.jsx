@@ -21,7 +21,8 @@ const ACTIVE_ORDER_STATUSES = ['Pending', 'Processing', 'Shipped'];
 export function DashboardPage() {
   const auth = useAuth();
   const cart = useCart();
-  const userScope = auth.user?.id || 'anon';
+  const userId = auth.user?.id || auth.user?._id || '';
+  const userScope = userId || 'anon';
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['my-orders', userScope, '', 1],
@@ -31,7 +32,7 @@ export function DashboardPage() {
       });
       return res.data;
     },
-    enabled: Boolean(auth.user?.id),
+    enabled: Boolean(userId),
     staleTime: 15_000,
   });
 
@@ -53,7 +54,7 @@ export function DashboardPage() {
         deliveredCount: delivered,
       };
     },
-    enabled: Boolean(auth.user?.id),
+    enabled: Boolean(userId),
     staleTime: 15_000,
   });
 

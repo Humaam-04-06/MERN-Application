@@ -8,6 +8,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { AccountSidebarShell } from '../components/account/AccountSidebarShell.jsx';
 import { ORDER_STATUS_OPTIONS, OrderStatusBadge } from '../components/orders/OrderStatusBadge.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -44,7 +45,8 @@ export function OrdersPage() {
   const currentPage =
     Number.isInteger(rawPage) && rawPage > 0 ? Math.min(rawPage, MAX_ORDER_PAGE) : 1;
 
-  const userScope = auth.user?.id || 'anon';
+  const userId = auth.user?.id || auth.user?._id || '';
+  const userScope = userId || 'anon';
 
   useEffect(() => {
     const hasInvalidStatus = Boolean(rawStatus && !activeStatus);
@@ -80,7 +82,7 @@ export function OrdersPage() {
       const res = await api.get('/orders/my', { params });
       return res.data;
     },
-    enabled: Boolean(auth.user?.id),
+    enabled: Boolean(userId),
     placeholderData: (previousData) => previousData,
     staleTime: 15_000,
   });
@@ -130,7 +132,8 @@ export function OrdersPage() {
   };
 
   return (
-    <section className="space-y-8 py-4" aria-labelledby="orders-heading">
+    <AccountSidebarShell activePath="/orders">
+      <section className="space-y-8" aria-labelledby="orders-heading">
       <header className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 id="orders-heading" className="font-display text-3xl text-ink sm:text-4xl">
@@ -339,6 +342,7 @@ export function OrdersPage() {
           )}
         </div>
       )}
-    </section>
+      </section>
+    </AccountSidebarShell>
   );
 }

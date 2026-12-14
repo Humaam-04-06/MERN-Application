@@ -100,13 +100,28 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
   afterEach(() => server.resetHandlers());
   afterAll(() => server.close());
 
-  it('redirects unauthenticated visitors from /dashboard to /login and signs in smoothly', async () => {
+  it('redirects unauthenticated visitors from /dashboard to /login, signs in cleanly, and loads orders even when API returns _id without id', async () => {
     server.use(
       http.get('/api/csrf-token', () => HttpResponse.json({ csrfToken: 'csrf-ok' })),
       http.post('/api/auth/login', () =>
         HttpResponse.json({
           mfaRequired: false,
-          user: { id: 'u1', name: 'Alice', email: 'alice@example.com', role: 'user' },
+          user: { _id: 'u1', name: 'Alice', email: 'alice@example.com', role: 'user' },
+        })
+      ),
+      http.get('/api/orders/my', () =>
+        HttpResponse.json({
+          data: [
+            {
+              _id: 'o777',
+              orderNumber: 'ORD-STOW-777',
+              status: 'Pending',
+              totalAmount: 55,
+              createdAt: '2026-12-14T10:00:00.000Z',
+              items: [{ name: 'Kraft Mailers', quantity: 1, unitPrice: 55 }],
+            },
+          ],
+          pagination: { page: 1, pageSize: 10, totalItems: 1, totalPages: 1 },
         })
       )
     );
@@ -127,12 +142,13 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     await waitFor(
       () => {
         expect(screen.getByRole('heading', { name: 'User Dashboard' })).toBeInTheDocument();
+        expect(screen.getByText('ORD-STOW-777')).toBeInTheDocument();
       },
       { timeout: 4000 }
     );
   });
 
-  it('allows authenticated regular user into /dashboard but blocks /admin', async () => {
+  it('renders full-bleed /dashboard without navbar/footer for regular user and blocks /admin', async () => {
     server.use(
       http.get('/api/auth/session', () =>
         HttpResponse.json({
@@ -149,7 +165,9 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
       },
       { timeout: 4000 }
     );
-    expect(screen.getByTestId('navbar-user-badge')).toHaveTextContent('Alice');
+    expect(screen.queryByRole('navigation', { name: 'Primary navigation' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('contentinfo', { name: 'Site footer' })).not.toBeInTheDocument();
+    expect(screen.getByRole('main')).not.toHaveClass('max-w-7xl');
 
     renderAppAt('/admin');
     await waitFor(() => {
@@ -157,7 +175,7 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     });
   });
 
-  it('allows admin users into /admin and displays Admin nav link when menu opens', async () => {
+  it('renders full-bleed /admin without navbar/footer and shows Admin sidebar links', async () => {
     server.use(
       http.get('/api/auth/session', () =>
         HttpResponse.json({
@@ -171,11 +189,12 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Admin Dashboard' })).toBeInTheDocument();
     });
-    const toggle = screen.getByRole('button', { name: /menu/i });
-    fireEvent.click(toggle);
+    expect(screen.queryByRole('navigation', { name: 'Primary navigation' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('contentinfo', { name: 'Site footer' })).not.toBeInTheDocument();
+    expect(screen.getByRole('main')).not.toHaveClass('max-w-7xl');
     expect(
-      screen.getAllByRole('link', { name: /admin dashboard/i }).length
-    ).toBeGreaterThanOrEqual(1);
+      screen.getByRole('navigation', { name: /admin workspace navigation/i })
+    ).toBeInTheDocument();
   });
 
   it('renders a 404 Not Found view for unknown routes', async () => {
@@ -211,10 +230,10 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
       http.post('/api/auth/logout', () => HttpResponse.json({ message: 'Logged out' }))
     );
 
-    renderAppAt('/dashboard');
+    renderAppAt('/products');
     await waitFor(
       () => {
-        expect(screen.getByRole('heading', { name: 'User Dashboard' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: /product catalog/i })).toBeInTheDocument();
       },
       { timeout: 4000 }
     );
@@ -249,22 +268,22 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
       )
     );
 
-    renderAppAt('/dashboard');
+    renderAppAt('/products');
     await waitFor(
       () => {
-        expect(screen.getByRole('heading', { name: 'User Dashboard' })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: /product catalog/i })).toBeInTheDocument();
       },
       { timeout: 4000 }
     );
 
     // User badge is directly rendered inside the top bar even before opening CardNav menu
-    expect(screen.getByTestId('navbar-user-badge')).toHaveTextContent('Alice');
+    expect(await screen.findByTestId('navbar-user-badge')).toHaveTextContent('Alice');
 
     fireEvent.click(screen.getByRole('button', { name: /menu/i }));
     fireEvent.click(screen.getByRole('button', { name: /logout/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /hello again/i })).toBeInTheDocument();
+      expect(screen.getByTestId('cart-count')).toHaveTextContent('Items: 0');
     });
   });
 
@@ -401,6 +420,8 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: /order history/i })
     ).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Primary navigation' })).not.toBeInTheDocument();
+    expect(screen.getByRole('main')).not.toHaveClass('max-w-7xl');
     expect(
       await screen.findByText(/you have not placed any orders yet/i)
     ).toBeInTheDocument();

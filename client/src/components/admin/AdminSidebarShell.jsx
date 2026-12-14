@@ -97,7 +97,7 @@ export function AdminSidebarShell({ activePath = '/admin', children }) {
   return (
     <WorkspaceSidebarShell
       brandLabel="STOW Admin"
-      brandHref="/admin"
+      brandHref="/"
       navAriaLabel="Admin workspace navigation"
       activePath={activePath}
       navLinks={navLinks}

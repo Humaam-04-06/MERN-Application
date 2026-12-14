@@ -17,6 +17,9 @@ const SENSITIVE_FIELDS = [
 ];
 
 function stripSensitive(_doc, ret) {
+  if (ret._id && !ret.id) {
+    ret.id = String(ret._id);
+  }
   for (const field of SENSITIVE_FIELDS) {
     delete ret[field];
   }

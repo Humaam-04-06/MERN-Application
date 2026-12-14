@@ -1,4 +1,4 @@
-import { Moon, Package, Sun } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import { useCallback, useContext, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useCart } from '../../context/CartContext.jsx';
 import { ThemeContext } from '../../context/ThemeContext.jsx';
 import CardNav, { sanitizeNavUrl } from '../ui/CardNav.jsx';
+import { StowBrandLogo } from '../ui/StowBrandLogo.jsx';
 import { UserAvatar } from '../ui/UserAvatar.jsx';
 
 function RouterLink({ href, ...props }) {
@@ -168,12 +169,7 @@ export function Navbar({ floating = false }) {
       }
     >
       <CardNav
-        logo={
-          <span className="inline-flex items-center gap-2 text-2xl font-normal text-primary">
-            <Package className="h-5 w-5" aria-hidden="true" />
-            <span>STOW</span>
-          </span>
-        }
+        logo={<StowBrandLogo size={26} wordmarkClassName="text-2xl font-normal text-primary" />}
         logoAlt="STOW Home"
         logoHref="/"
         items={items}

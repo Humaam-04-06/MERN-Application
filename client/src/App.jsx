@@ -4,6 +4,7 @@ import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { AdminRoute } from './components/layout/AdminRoute.jsx';
 import { AppLayout } from './components/layout/AppLayout.jsx';
 import { ProtectedRoute } from './components/layout/ProtectedRoute.jsx';
+import { SitePreloader } from './components/layout/SitePreloader.jsx';
 import { Button } from './components/ui/Button.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { CartProvider } from './context/CartContext.jsx';
@@ -130,6 +131,7 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
+        <SitePreloader />
         <AuthProvider>
           <CartProvider>
             <BrowserRouter>

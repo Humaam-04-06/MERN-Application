@@ -1,0 +1,107 @@
+.stow-preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background-color: var(--color-bg, #FEFADC);
+  color: var(--color-ink, #1D2B14);
+  transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.stow-preloader[data-state="exiting"] {
+  opacity: 0;
+  transform: translateY(-10px) scale(1.015);
+  pointer-events: none;
+}
+
+.stow-preloader-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.stow-preloader-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  box-shadow: 0 18px 40px -18px rgba(29, 43, 20, 0.35);
+  animation: stowPreloaderPulse 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.stow-preloader-title {
+  margin: 0;
+  font-family: var(--font-display, 'Akaya Kanadaka', system-ui, sans-serif);
+  font-size: clamp(1.75rem, 4vw, 2.35rem);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: var(--color-primary, #3F612D);
+}
+
+.stow-preloader-sub {
+  margin: 0;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted, #3A492F);
+}
+
+.stow-preloader-bar {
+  position: relative;
+  width: min(190px, 60vw);
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--color-border, #DEC3A4) 65%, transparent);
+}
+
+.stow-preloader-fill {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 48%;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--color-primary, #3F612D) 0%,
+    var(--palette-sunbeam, #FEEA00) 100%
+  );
+  animation: stowPreloaderSweep 0.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes stowPreloaderPulse {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.03);
+  }
+}
+
+@keyframes stowPreloaderSweep {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stow-preloader-mark,
+  .stow-preloader-fill {
+    animation: none;
+  }
+  .stow-preloader {
+    transition: none;
+  }
+}

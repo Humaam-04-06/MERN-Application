@@ -1,5 +1,5 @@
 import { IconArrowLeft } from '@tabler/icons-react';
-import { Moon, Package, Sun } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useContext, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { ThemeContext } from '../../context/ThemeContext.jsx';
 import { Sidebar, SidebarBody, SidebarLink } from '../ui/sidebar.tsx';
+import { StowLogoMark } from '../ui/StowBrandLogo.jsx';
 import { UserAvatar } from '../ui/UserAvatar.jsx';
 
 function BrandWordmark({ open, label, href }) {
@@ -16,8 +17,8 @@ function BrandWordmark({ open, label, href }) {
       aria-label={`${label} Home`}
       className="relative z-20 flex items-center gap-2.5 py-1 text-base font-normal text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[var(--radius-sm)] bg-primary text-primary-ink">
-        <Package className="h-4 w-4" aria-hidden="true" />
+      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center">
+        <StowLogoMark size={28} />
       </span>
       {open && (
         <motion.span

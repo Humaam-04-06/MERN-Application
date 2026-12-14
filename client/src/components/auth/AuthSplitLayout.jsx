@@ -14,6 +14,7 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button } from '../ui/Button.jsx';
+import { StowLogoMark } from '../ui/StowBrandLogo.jsx';
 import './AuthSplitLayout.css';
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -439,7 +440,7 @@ export function AuthSplitLayout({
         <div className="kl-brand-inset kl-brand-top">
           <Link className="kl-logo" to="/" aria-label="STOW Home">
             <span className="kl-logo-mark" aria-hidden="true">
-              <HugeiconsIcon icon={LockKeyholeIcon} size={20} strokeWidth={1.8} />
+              <StowLogoMark size={26} />
             </span>
             <span className="kl-logo-word">stow.</span>
           </Link>

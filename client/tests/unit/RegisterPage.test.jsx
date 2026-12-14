@@ -229,6 +229,12 @@ describe('RegisterPage (unit)', () => {
       expect(resentEmail).toBe('taken@example.com');
     });
 
+    // Editing email after 409 conflict clears the stale conflict recovery banner
+    fireEvent.change(screen.getByLabelText(/email address/i), {
+      target: { value: 'brandnew@example.com' },
+    });
+    expect(screen.queryByRole('button', { name: /resend verification email/i })).not.toBeInTheDocument();
+
     // Pending confirmation survives remount via sessionStorage and resets cleanly on "Use a different email"
     sessionStorage.setItem('stow_pending_verification_email', 'pending@example.com');
     view.unmount();

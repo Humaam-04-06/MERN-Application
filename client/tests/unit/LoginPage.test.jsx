@@ -203,6 +203,15 @@ describe('LoginPage (unit)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
     expect(await screen.findByRole('heading', { name: /two-step verification/i })).toBeInTheDocument();
 
+    // Changing email back cleanly drops any old unverified banner state if returned to credentials
+    fireEvent.click(screen.getByRole('button', { name: /back to sign in/i }));
+    const emailInputAgain = await screen.findByLabelText(/email address/i);
+    expect(screen.queryByRole('button', { name: /resend verification email/i })).not.toBeInTheDocument();
+    fireEvent.change(emailInputAgain, { target: { value: 'admin@example.com' } });
+    fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'AdminPass1' } });
+    fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+    expect(await screen.findByRole('heading', { name: /two-step verification/i })).toBeInTheDocument();
+
     fireEvent.change(screen.getByLabelText(/verification code/i), {
       target: { value: '123456' },
     });
@@ -212,6 +221,31 @@ describe('LoginPage (unit)', () => {
       expect(screen.getByRole('heading', { name: 'Admin Dashboard' })).toBeInTheDocument();
     });
     expect(screen.getByTestId('landed-path')).toHaveTextContent('/admin');
+  });
+
+  it('clears stale unverified resend alert when the user edits the email input', async () => {
+    server.use(
+      http.post('/api/auth/login', () =>
+        HttpResponse.json(
+          { error: { code: 'EMAIL_NOT_VERIFIED', message: 'Please verify your email address before logging in' } },
+          { status: 403 }
+        )
+      )
+    );
+
+    renderLogin();
+    fireEvent.change(await screen.findByLabelText(/email address/i), {
+      target: { value: 'old@example.com' },
+    });
+    fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'AdminPass1' } });
+    fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+
+    expect(await screen.findByRole('button', { name: /resend verification email/i })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/email address/i), {
+      target: { value: 'new@example.com' },
+    });
+    expect(screen.queryByRole('button', { name: /resend verification email/i })).not.toBeInTheDocument();
   });
 
   it('activates OAuth provider navigation from session config, surfaces oauthError, and handles OAuth MFA redirect', async () => {

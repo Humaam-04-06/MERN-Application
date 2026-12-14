@@ -1,8 +1,12 @@
 import { Call02Icon, Mail01Icon, User02Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
+import {
+  createInitialRegisterState,
+  registerMachineReducer,
+} from '../components/auth/authStateMachines.js';
 import {
   AuthPasswordField,
   AuthSplitLayout,
@@ -73,25 +77,31 @@ export function RegisterPage() {
   const location = useLocation();
   const emailInputRef = useRef(null);
 
-  const initialPendingEmail = readPendingVerificationEmail();
+  const [state, dispatch] = useReducer(
+    registerMachineReducer,
+    undefined,
+    () => createInitialRegisterState(readPendingVerificationEmail())
+  );
+  const {
+    phase,
+    returnPhase,
+    name,
+    email,
+    phone,
+    password,
+    confirmPassword,
+    showPassword,
+    showConfirmPassword,
+    registeredEmail,
+    conflictEmail,
+    invalidField,
+    errorMsg,
+    statusNote,
+  } = state;
 
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
-  const [step, setStep] = useState(initialPendingEmail ? 'sent' : 'form');
-  const [registeredEmail, setRegisteredEmail] = useState(initialPendingEmail);
-  const [conflictEmail, setConflictEmail] = useState('');
-  const [invalidField, setInvalidField] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [resending, setResending] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
-  const [statusNote, setStatusNote] = useState('');
-
+  const isSentStep = phase === 'sent' || (phase === 'resending' && returnPhase === 'sent');
+  const submitting = phase === 'submitting';
+  const resending = phase === 'resending';
   const isBusy = submitting || resending;
 
   useEffect(() => {
@@ -105,82 +115,58 @@ export function RegisterPage() {
     return <Navigate to={dest} replace />;
   }
 
-  const clearFieldError = (fieldName) => {
-    if (invalidField === fieldName) {
-      setInvalidField('');
-    }
-  };
-
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (isBusy) return;
-    setErrorMsg('');
-    setStatusNote('');
-    setConflictEmail('');
-    setInvalidField('');
 
     const check = validateRegistration({ name, email, phone, password, confirmPassword });
     if (check.error) {
-      setInvalidField(check.field);
-      setErrorMsg(check.error);
+      dispatch({ type: 'VALIDATION_ERROR', field: check.field, errorMsg: check.error });
       document.getElementById(check.inputId)?.focus();
       return;
     }
 
-    setSubmitting(true);
+    dispatch({ type: 'SUBMIT_FORM' });
     try {
       const res = await api.post('/auth/register', check.payload);
       writePendingVerificationEmail(check.payload.email);
-      setRegisteredEmail(check.payload.email);
-      setPassword('');
-      setConfirmPassword('');
-      setStep('sent');
+      dispatch({ type: 'SUBMIT_SENT', email: check.payload.email });
       toast.success(
         res.data?.message || 'Registration successful. Check your email to verify your account.'
       );
     } catch (err) {
       const apiErr = err?.response?.data?.error;
+      const message = formatRateLimitOrApiError(err, 'Unable to create account right now.');
       if (err?.response?.status === 409 || apiErr?.code === 'EMAIL_TAKEN') {
-        setConflictEmail(check.payload.email);
-        setInvalidField('email');
+        dispatch({ type: 'SUBMIT_CONFLICT', email: check.payload.email, errorMsg: message });
+      } else {
+        dispatch({ type: 'SUBMIT_FAILED', errorMsg: message });
       }
-      setErrorMsg(formatRateLimitOrApiError(err, 'Unable to create account right now.'));
-    } finally {
-      setSubmitting(false);
     }
   };
 
   const handleResendVerification = async (targetEmail) => {
-    const recipient = targetEmail || registeredEmail || conflictEmail;
+    const recipient = targetEmail || (isSentStep ? registeredEmail : conflictEmail);
     if (!recipient || isBusy) return;
-    setErrorMsg('');
-    setStatusNote('');
-    setResending(true);
+    dispatch({ type: 'START_RESEND' });
     try {
       const res = await api.post('/auth/resend-verification', { email: recipient });
       const msg =
         res.data?.message ||
         'If an unverified account exists, a verification link has been sent.';
-      setStatusNote(msg);
+      dispatch({ type: 'RESEND_SUCCESS', statusNote: msg });
       toast.success(msg);
     } catch (err) {
-      setErrorMsg(formatRateLimitOrApiError(err, 'Unable to resend verification email.'));
-    } finally {
-      setResending(false);
+      dispatch({
+        type: 'RESEND_FAILED',
+        errorMsg: formatRateLimitOrApiError(err, 'Unable to resend verification email.'),
+      });
     }
   };
 
   const handleUseDifferentEmail = () => {
     clearPendingVerificationEmail();
-    setStep('form');
-    setRegisteredEmail('');
-    setConflictEmail('');
-    setEmail('');
-    setPassword('');
-    setConfirmPassword('');
-    setInvalidField('');
-    setErrorMsg('');
-    setStatusNote('');
+    dispatch({ type: 'USE_DIFFERENT_EMAIL' });
     window.requestAnimationFrame?.(() => {
       emailInputRef.current?.focus();
     });
@@ -191,7 +177,7 @@ export function RegisterPage() {
       reverseDesktop
       heroTitle="Open once. Track every order cleanly."
       heroCopy="Create your STOW account to save delivery details, browse live inventory, and receive order emails."
-      isLoadingSession={auth.isLoading && step === 'form'}
+      isLoadingSession={auth.isLoading && !isSentStep}
       sessionBusyLabel="Checking active session"
       panelLabelledBy="register-title"
       footerLinks={[
@@ -200,7 +186,7 @@ export function RegisterPage() {
         { to: '/forgot-password', label: 'Forgot password' },
       ]}
     >
-      {step === 'form' ? (
+      {!isSentStep ? (
         <>
           <h1 className="kl-panel-title" id="register-title">
             Create your account
@@ -259,10 +245,9 @@ export function RegisterPage() {
                   autoComplete="name"
                   placeholder="Jordan Patel"
                   value={name}
-                  onChange={(e) => {
-                    clearFieldError('name');
-                    setName(e.target.value);
-                  }}
+                  onChange={(e) =>
+                    dispatch({ type: 'SET_FIELD', field: 'name', value: e.target.value })
+                  }
                   aria-invalid={invalidField === 'name' ? 'true' : undefined}
                   required
                 />
@@ -286,10 +271,9 @@ export function RegisterPage() {
                   autoComplete="email"
                   placeholder="you@example.com"
                   value={email}
-                  onChange={(e) => {
-                    clearFieldError('email');
-                    setEmail(e.target.value);
-                  }}
+                  onChange={(e) =>
+                    dispatch({ type: 'SET_FIELD', field: 'email', value: e.target.value })
+                  }
                   aria-invalid={invalidField === 'email' ? 'true' : undefined}
                   required
                 />
@@ -313,10 +297,9 @@ export function RegisterPage() {
                   autoComplete="tel"
                   placeholder="+1 555 010 2020"
                   value={phone}
-                  onChange={(e) => {
-                    clearFieldError('phone');
-                    setPhone(e.target.value);
-                  }}
+                  onChange={(e) =>
+                    dispatch({ type: 'SET_FIELD', field: 'phone', value: e.target.value })
+                  }
                   aria-invalid={invalidField === 'phone' ? 'true' : undefined}
                 />
               </div>
@@ -327,14 +310,13 @@ export function RegisterPage() {
               name="password"
               label="Password"
               value={password}
-              onChange={(e) => {
-                clearFieldError('password');
-                setPassword(e.target.value);
-              }}
+              onChange={(e) =>
+                dispatch({ type: 'SET_FIELD', field: 'password', value: e.target.value })
+              }
               autoComplete="new-password"
               placeholder="Create a strong password"
               visible={showPassword}
-              onToggleVisible={() => setShowPassword((prev) => !prev)}
+              onToggleVisible={() => dispatch({ type: 'TOGGLE_SHOW_PASSWORD' })}
               describedBy="reg-password-hint"
               invalid={invalidField === 'password'}
               hint={
@@ -349,14 +331,17 @@ export function RegisterPage() {
               name="confirmPassword"
               label="Confirm password"
               value={confirmPassword}
-              onChange={(e) => {
-                clearFieldError('confirmPassword');
-                setConfirmPassword(e.target.value);
-              }}
+              onChange={(e) =>
+                dispatch({
+                  type: 'SET_FIELD',
+                  field: 'confirmPassword',
+                  value: e.target.value,
+                })
+              }
               autoComplete="new-password"
               placeholder="Re-enter your password"
               visible={showConfirmPassword}
-              onToggleVisible={() => setShowConfirmPassword((prev) => !prev)}
+              onToggleVisible={() => dispatch({ type: 'TOGGLE_SHOW_CONFIRM' })}
               toggleSubject="confirmation"
               invalid={invalidField === 'confirmPassword'}
             />
@@ -382,8 +367,8 @@ export function RegisterPage() {
                 providerName,
                 verb: 'Register',
                 oauthProviders: auth.oauthProviders,
-                setErrorMsg,
-                setStatusNote,
+                setErrorMsg: (msg) => dispatch({ type: 'SET_ERROR', errorMsg: msg }),
+                setStatusNote: (note) => dispatch({ type: 'SET_STATUS_NOTE', statusNote: note }),
               })
             }
           />

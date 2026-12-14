@@ -1,6 +1,6 @@
 import { LockKeyholeIcon, Mail01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -14,6 +14,7 @@ import {
 import { Button } from '../components/ui/Button.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../lib/api.js';
+import { createInitialLoginState, loginMachineReducer } from '../components/auth/authStateMachines.js';
 
 export { resolveSafeRedirect };
 
@@ -35,21 +36,23 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [state, dispatch] = useReducer(loginMachineReducer, undefined, createInitialLoginState);
+  const {
+    phase,
+    email,
+    password,
+    showPassword,
+    mfaMethod,
+    mfaCode,
+    unverifiedEmail,
+    errorMsg,
+    statusNote,
+  } = state;
 
-  const [step, setStep] = useState('credentials');
-  const [mfaMethod, setMfaMethod] = useState('totp');
-  const [mfaCode, setMfaCode] = useState('');
-
-  const [submitting, setSubmitting] = useState(false);
-  const [resending, setResending] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
-  const [unverifiedEmail, setUnverifiedEmail] = useState('');
-  const [statusNote, setStatusNote] = useState('');
-  const [mfaExpired, setMfaExpired] = useState(false);
-
+  const isMfaStep = phase === 'mfa_challenge' || phase === 'verifying_mfa' || phase === 'mfa_expired';
+  const mfaExpired = phase === 'mfa_expired';
+  const submitting = phase === 'submitting_credentials' || phase === 'verifying_mfa';
+  const resending = phase === 'resending_verification';
   const isBusy = submitting || resending;
 
   useEffect(() => {
@@ -59,14 +62,12 @@ export function LoginPage() {
     if (!oauthError && pendingMfa !== 'pending') return;
 
     if (oauthError) {
-      setErrorMsg(OAUTH_ERROR_MESSAGES[oauthError] || OAUTH_ERROR_MESSAGES.oauth_failed);
+      dispatch({
+        type: 'OAUTH_ERROR',
+        errorMsg: OAUTH_ERROR_MESSAGES[oauthError] || OAUTH_ERROR_MESSAGES.oauth_failed,
+      });
     } else if (pendingMfa === 'pending') {
-      setMfaMethod(methodParam === 'email' ? 'email' : 'totp');
-      setMfaCode('');
-      setMfaExpired(false);
-      setStatusNote('');
-      setErrorMsg('');
-      setStep('mfa');
+      dispatch({ type: 'ENTER_MFA', method: methodParam });
     }
 
     setSearchParams(
@@ -81,38 +82,30 @@ export function LoginPage() {
     );
   }, [searchParams, setSearchParams]);
 
-  if (auth.user && step === 'credentials') {
+  if (auth.user && !isMfaStep) {
     const dest = resolveSafeRedirect(location.state?.from, auth.user.role);
     return <Navigate to={dest} replace />;
   }
 
   const handleBackToCredentials = () => {
-    setStep('credentials');
-    setPassword('');
-    setMfaCode('');
-    setErrorMsg('');
-    setStatusNote('');
-    setMfaExpired(false);
+    dispatch({ type: 'BACK_TO_CREDENTIALS' });
   };
 
   const handleCredentialsSubmit = async (event) => {
     event.preventDefault();
     if (isBusy) return;
-    setErrorMsg('');
-    setStatusNote('');
-    setUnverifiedEmail('');
 
     const normalizedEmail = email.trim().toLowerCase();
     if (!EMAIL_PATTERN.test(normalizedEmail)) {
-      setErrorMsg('Please enter a valid email address.');
+      dispatch({ type: 'CREDENTIALS_VALIDATION_ERROR', errorMsg: 'Please enter a valid email address.' });
       return;
     }
     if (!password) {
-      setErrorMsg('Please enter your password.');
+      dispatch({ type: 'CREDENTIALS_VALIDATION_ERROR', errorMsg: 'Please enter your password.' });
       return;
     }
 
-    setSubmitting(true);
+    dispatch({ type: 'SUBMIT_CREDENTIALS' });
     try {
       const res = await api.post('/auth/login', {
         email: normalizedEmail,
@@ -120,12 +113,7 @@ export function LoginPage() {
       });
 
       if (res.data?.mfaRequired) {
-        setMfaMethod(res.data.mfaMethod || 'totp');
-        setMfaCode('');
-        setMfaExpired(false);
-        setStatusNote('');
-        setUnverifiedEmail('');
-        setStep('mfa');
+        dispatch({ type: 'ENTER_MFA', method: res.data.mfaMethod });
         return;
       }
 
@@ -134,50 +122,48 @@ export function LoginPage() {
         toast.success('Signed in');
         const dest = resolveSafeRedirect(location.state?.from, res.data.user.role);
         navigate(dest, { replace: true });
+      } else {
+        dispatch({ type: 'CREDENTIALS_FAILED', errorMsg: '' });
       }
     } catch (err) {
       const apiErr = err?.response?.data?.error;
+      const message = apiErr?.message || 'Unable to sign in right now.';
       if (apiErr?.code === 'EMAIL_NOT_VERIFIED') {
-        setUnverifiedEmail(normalizedEmail);
+        dispatch({ type: 'CREDENTIALS_UNVERIFIED', email: normalizedEmail, errorMsg: message });
+      } else {
+        dispatch({ type: 'CREDENTIALS_FAILED', errorMsg: message });
       }
-      setErrorMsg(apiErr?.message || 'Unable to sign in right now.');
-    } finally {
-      setSubmitting(false);
     }
   };
 
   const handleResendVerification = async () => {
     if (!unverifiedEmail || isBusy) return;
-    setResending(true);
-    setStatusNote('');
+    dispatch({ type: 'START_RESEND' });
     try {
       const res = await api.post('/auth/resend-verification', { email: unverifiedEmail });
       const msg =
         res.data?.message ||
         'If an unverified account exists, a verification link has been sent.';
-      setStatusNote(msg);
+      dispatch({ type: 'RESEND_SUCCESS', statusNote: msg });
       toast.success(msg);
     } catch (err) {
-      setErrorMsg(
-        err?.response?.data?.error?.message || 'Unable to resend verification email.'
-      );
-    } finally {
-      setResending(false);
+      dispatch({
+        type: 'RESEND_FAILED',
+        errorMsg: err?.response?.data?.error?.message || 'Unable to resend verification email.',
+      });
     }
   };
 
   const handleMfaSubmit = async (event) => {
     event.preventDefault();
-    if (isBusy) return;
-    setErrorMsg('');
-    setMfaExpired(false);
+    if (isBusy || mfaExpired) return;
     const trimmed = mfaCode.trim();
     if (!/^\d{6}$/.test(trimmed)) {
-      setErrorMsg('Enter the 6-digit verification code.');
+      dispatch({ type: 'MFA_VALIDATION_ERROR', errorMsg: 'Enter the 6-digit verification code.' });
       return;
     }
 
-    setSubmitting(true);
+    dispatch({ type: 'SUBMIT_MFA' });
     try {
       const res = await api.post('/auth/mfa/verify', { code: trimmed });
       if (res.data?.user) {
@@ -187,14 +173,11 @@ export function LoginPage() {
         navigate(dest, { replace: true });
       }
     } catch (err) {
-      if (err?.response?.status === 401) {
-        setMfaExpired(true);
-      }
-      setErrorMsg(
-        err?.response?.data?.error?.message || 'Verification code is invalid or expired.'
-      );
-    } finally {
-      setSubmitting(false);
+      dispatch({
+        type: 'MFA_FAILED',
+        expired: err?.response?.status === 401,
+        errorMsg: err?.response?.data?.error?.message || 'Verification code is invalid or expired.',
+      });
     }
   };
 
@@ -202,7 +185,7 @@ export function LoginPage() {
     <AuthSplitLayout
       heroTitle="Unlock calmly. Manage stock without worry."
       heroCopy="Sign in to inspect stock counts, track customer orders, or open your operations console."
-      isLoadingSession={auth.isLoading && step === 'credentials'}
+      isLoadingSession={auth.isLoading && !isMfaStep}
       sessionBusyLabel="Checking active session"
       panelLabelledBy="signin-title"
       footerLinks={[
@@ -211,7 +194,7 @@ export function LoginPage() {
         { to: '/register', label: 'Register' },
       ]}
     >
-      {step === 'credentials' ? (
+      {!isMfaStep ? (
         <>
           <h1 className="kl-panel-title" id="signin-title">
             Hello again
@@ -266,7 +249,7 @@ export function LoginPage() {
                   autoComplete="email"
                   placeholder="you@example.com"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => dispatch({ type: 'SET_EMAIL', value: e.target.value })}
                   required
                 />
               </div>
@@ -277,11 +260,11 @@ export function LoginPage() {
               name="password"
               label="Password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => dispatch({ type: 'SET_PASSWORD', value: e.target.value })}
               autoComplete="current-password"
               placeholder="Enter your password"
               visible={showPassword}
-              onToggleVisible={() => setShowPassword((prev) => !prev)}
+              onToggleVisible={() => dispatch({ type: 'TOGGLE_SHOW_PASSWORD' })}
             />
 
             <div className="kl-row">
@@ -312,8 +295,8 @@ export function LoginPage() {
                 verb: 'Sign in',
                 oauthProviders: auth.oauthProviders,
                 returnTo: typeof location.state?.from === 'string' ? location.state.from : '',
-                setErrorMsg,
-                setStatusNote,
+                setErrorMsg: (msg) => dispatch({ type: 'SET_ERROR', errorMsg: msg }),
+                setStatusNote: (note) => dispatch({ type: 'SET_STATUS_NOTE', statusNote: note }),
               })
             }
           />
@@ -373,7 +356,12 @@ export function LoginPage() {
                   autoComplete="one-time-code"
                   placeholder="000000"
                   value={mfaCode}
-                  onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  onChange={(e) =>
+                    dispatch({
+                      type: 'SET_MFA_CODE',
+                      value: e.target.value.replace(/\D/g, '').slice(0, 6),
+                    })
+                  }
                   required
                 />
               </div>

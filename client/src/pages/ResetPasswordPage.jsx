@@ -1,9 +1,13 @@
 import { AlertCircleIcon, CheckmarkCircle02Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import {
+  createInitialResetState,
+  resetMachineReducer,
+} from '../components/auth/authStateMachines.js';
 import {
   AuthPasswordField,
   AuthSplitLayout,
@@ -23,15 +27,22 @@ export function ResetPasswordPage() {
   const [rawToken] = useState(() => (searchParams.get('token') || '').trim());
   const hasValidToken = isValidOpaqueToken(rawToken);
 
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [invalidField, setInvalidField] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
-  const [tokenExpired, setTokenExpired] = useState(false);
-  const [done, setDone] = useState(false);
+  const [state, dispatch] = useReducer(resetMachineReducer, undefined, () =>
+    createInitialResetState(rawToken, hasValidToken)
+  );
+  const {
+    phase,
+    password,
+    confirmPassword,
+    showPassword,
+    showConfirmPassword,
+    invalidField,
+    errorMsg,
+  } = state;
+
+  const submitting = phase === 'submitting';
+  const tokenExpired = phase === 'expired';
+  const done = phase === 'completed';
 
   useEffect(() => {
     if (searchParams.has('token')) {
@@ -43,43 +54,42 @@ export function ResetPasswordPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (!hasValidToken || tokenExpired || submitting) return;
-    setErrorMsg('');
-    setInvalidField('');
+    if (phase !== 'form') return;
 
     const check = validatePasswordRules(password, confirmPassword, {
       passwordInputId: 'reset-password',
       confirmInputId: 'reset-confirm-password',
     });
     if (check) {
-      setInvalidField(check.field);
-      setErrorMsg(check.error);
+      dispatch({ type: 'VALIDATION_ERROR', field: check.field, errorMsg: check.error });
       document.getElementById(check.inputId)?.focus();
       return;
     }
 
-    setSubmitting(true);
+    dispatch({ type: 'SUBMIT' });
     try {
       const res = await api.post('/auth/reset-password', {
         token: rawToken,
         password,
       });
-      setPassword('');
-      setConfirmPassword('');
       auth?.setUser?.(null);
-      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'landing-products' && q.queryKey[0] !== 'landing-categories' });
-      setDone(true);
+      queryClient.removeQueries({
+        predicate: (q) =>
+          q.queryKey[0] !== 'landing-products' && q.queryKey[0] !== 'landing-categories',
+      });
+      dispatch({ type: 'COMPLETE' });
       toast.success(res.data?.message || 'Password updated cleanly.');
     } catch (err) {
       const apiErr = err?.response?.data?.error;
-      if (err?.response?.status === 400 || apiErr?.code === 'INVALID_RESET_TOKEN') {
-        setTokenExpired(true);
-      }
-      setErrorMsg(
-        formatRateLimitOrApiError(err, 'Password reset link is invalid or has expired.')
+      const message = formatRateLimitOrApiError(
+        err,
+        'Password reset link is invalid or has expired.'
       );
-    } finally {
-      setSubmitting(false);
+      if (err?.response?.status === 400 || apiErr?.code === 'INVALID_RESET_TOKEN') {
+        dispatch({ type: 'EXPIRE', errorMsg: message });
+      } else {
+        dispatch({ type: 'FAILED', errorMsg: message });
+      }
     }
   };
 
@@ -169,14 +179,13 @@ export function ResetPasswordPage() {
                 name="password"
                 label="New password"
                 value={password}
-                onChange={(e) => {
-                  if (invalidField === 'password') setInvalidField('');
-                  setPassword(e.target.value);
-                }}
+                onChange={(e) =>
+                  dispatch({ type: 'SET_FIELD', field: 'password', value: e.target.value })
+                }
                 autoComplete="new-password"
                 placeholder="Enter new password"
                 visible={showPassword}
-                onToggleVisible={() => setShowPassword((prev) => !prev)}
+                onToggleVisible={() => dispatch({ type: 'TOGGLE_SHOW_PASSWORD' })}
                 describedBy="reset-password-hint"
                 invalid={invalidField === 'password'}
                 hint={
@@ -191,14 +200,17 @@ export function ResetPasswordPage() {
                 name="confirmPassword"
                 label="Confirm password"
                 value={confirmPassword}
-                onChange={(e) => {
-                  if (invalidField === 'confirmPassword') setInvalidField('');
-                  setConfirmPassword(e.target.value);
-                }}
+                onChange={(e) =>
+                  dispatch({
+                    type: 'SET_FIELD',
+                    field: 'confirmPassword',
+                    value: e.target.value,
+                  })
+                }
                 autoComplete="new-password"
                 placeholder="Re-enter your password"
                 visible={showConfirmPassword}
-                onToggleVisible={() => setShowConfirmPassword((prev) => !prev)}
+                onToggleVisible={() => dispatch({ type: 'TOGGLE_SHOW_CONFIRM' })}
                 toggleSubject="confirmation"
                 invalid={invalidField === 'confirmPassword'}
               />

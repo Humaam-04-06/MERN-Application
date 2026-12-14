@@ -6,9 +6,14 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import {
+  createInitialVerifyResendState,
+  resolveVerifyViewPhase,
+  verifyResendReducer,
+} from '../components/auth/authStateMachines.js';
 import {
   AuthSplitLayout,
   clearPendingVerificationEmail,
@@ -24,10 +29,14 @@ export function VerifyEmailPage() {
   const [rawToken] = useState(() => (searchParams.get('token') || '').trim());
   const hasToken = isValidOpaqueToken(rawToken);
 
-  const [email, setEmail] = useState('');
-  const [resending, setResending] = useState(false);
-  const [resendError, setResendError] = useState('');
-  const [resendStatus, setResendStatus] = useState('');
+  const [resendState, dispatchResend] = useReducer(
+    verifyResendReducer,
+    undefined,
+    createInitialVerifyResendState
+  );
+  const resending = resendState.phase === 'submitting';
+  const resendError = resendState.errorMsg;
+  const resendStatus = resendState.statusMsg;
 
   useEffect(() => {
     if (searchParams.has('token')) {
@@ -41,7 +50,6 @@ export function VerifyEmailPage() {
     data: verifyResult,
     isLoading,
     isSuccess,
-    isError,
     error,
   } = useQuery({
     queryKey: ['verify-email', rawToken],
@@ -57,39 +65,44 @@ export function VerifyEmailPage() {
     gcTime: 0,
   });
 
+  const viewPhase = resolveVerifyViewPhase(hasToken, { isLoading, isSuccess });
+
   useEffect(() => {
-    if (isSuccess) {
+    if (viewPhase === 'verified') {
       clearPendingVerificationEmail();
     }
-  }, [isSuccess]);
+  }, [viewPhase]);
 
   const handleResend = async (event) => {
     event.preventDefault();
     if (resending) return;
-    setResendError('');
-    setResendStatus('');
 
-    const normalized = email.trim().toLowerCase();
+    const normalized = resendState.email.trim().toLowerCase();
     if (!EMAIL_PATTERN.test(normalized)) {
-      setResendError('Please enter a valid email address.');
+      dispatchResend({
+        type: 'VALIDATION_ERROR',
+        errorMsg: 'Please enter a valid email address.',
+      });
       document.getElementById('verify-resend-email')?.focus();
       return;
     }
 
-    setResending(true);
+    dispatchResend({ type: 'SUBMIT' });
     try {
       const res = await api.post('/auth/resend-verification', { email: normalized });
       const msg =
         res.data?.message ||
         'If an unverified account exists, a verification link has been sent.';
-      setResendStatus(msg);
+      dispatchResend({ type: 'SENT', statusMsg: msg });
       toast.success(msg);
     } catch (err) {
-      setResendError(
-        formatRateLimitOrApiError(err, 'Unable to resend verification email right now.')
-      );
-    } finally {
-      setResending(false);
+      dispatchResend({
+        type: 'FAILED',
+        errorMsg: formatRateLimitOrApiError(
+          err,
+          'Unable to resend verification email right now.'
+        ),
+      });
     }
   };
 
@@ -109,7 +122,7 @@ export function VerifyEmailPage() {
         { to: '/register', label: 'Register' },
       ]}
     >
-      {hasToken && isLoading && (
+      {viewPhase === 'verifying' && (
         <div aria-busy="true" className="space-y-4">
           <div className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface text-primary">
             <HugeiconsIcon icon={RefreshIcon} size={20} strokeWidth={1.7} aria-hidden="true" />
@@ -121,7 +134,7 @@ export function VerifyEmailPage() {
         </div>
       )}
 
-      {hasToken && isSuccess && (
+      {viewPhase === 'verified' && (
         <div>
           <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-full border border-primary/30 bg-surface text-primary">
             <HugeiconsIcon
@@ -147,7 +160,7 @@ export function VerifyEmailPage() {
         </div>
       )}
 
-      {(!hasToken || isError) && (
+      {(viewPhase === 'missing_token' || viewPhase === 'invalid_token') && (
         <div>
           <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-full border border-danger/40 bg-danger-soft text-danger">
             <HugeiconsIcon icon={AlertCircleIcon} size={22} strokeWidth={1.7} aria-hidden="true" />
@@ -202,11 +215,8 @@ export function VerifyEmailPage() {
                   type="email"
                   autoComplete="email"
                   placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => {
-                    if (resendError) setResendError('');
-                    setEmail(e.target.value);
-                  }}
+                  value={resendState.email}
+                  onChange={(e) => dispatchResend({ type: 'SET_EMAIL', value: e.target.value })}
                   aria-invalid={resendError ? 'true' : undefined}
                   required
                 />

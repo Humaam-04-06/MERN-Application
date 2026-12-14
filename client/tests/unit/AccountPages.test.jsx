@@ -27,6 +27,9 @@ let sessionUser = {
 let profilePatchBody = null;
 let passwordPatchBody = null;
 let mfaPatchBody = null;
+let avatarUploaded = false;
+let avatarChoiceBody = null;
+let avatarDeleted = false;
 let ordersFail = false;
 
 const server = setupServer(
@@ -44,6 +47,34 @@ const server = setupServer(
   http.patch('/api/users/profile', async ({ request }) => {
     profilePatchBody = await request.json();
     sessionUser = { ...sessionUser, ...profilePatchBody };
+    return HttpResponse.json({ user: sessionUser });
+  }),
+  http.post('/api/users/avatar', async () => {
+    avatarUploaded = true;
+    sessionUser = {
+      ...sessionUser,
+      avatarUrl: 'https://res.cloudinary.com/demo/image/upload/v1/avatars/amina.png',
+      avatarSource: 'upload',
+      needsAvatarChoice: false,
+    };
+    return HttpResponse.json({ user: sessionUser });
+  }),
+  http.patch('/api/users/avatar/choice', async ({ request }) => {
+    avatarChoiceBody = await request.json();
+    sessionUser = {
+      ...sessionUser,
+      avatarUrl:
+        avatarChoiceBody.choice === 'provider'
+          ? sessionUser.oauthAvatarUrl || ''
+          : sessionUser.avatarUrl || '',
+      avatarSource: avatarChoiceBody.choice === 'provider' ? sessionUser.authProvider : 'dismissed',
+      needsAvatarChoice: false,
+    };
+    return HttpResponse.json({ user: sessionUser });
+  }),
+  http.delete('/api/users/avatar', () => {
+    avatarDeleted = true;
+    sessionUser = { ...sessionUser, avatarUrl: '', avatarSource: 'dismissed', needsAvatarChoice: false };
     return HttpResponse.json({ user: sessionUser });
   }),
   http.patch('/api/users/password', async ({ request }) => {
@@ -293,5 +324,48 @@ describe('Phase P4 DashboardPage & ProfilePage (unit)', () => {
     fireEvent.click(signOutBtn);
 
     expect(await screen.findByText('Login route')).toBeInTheDocument();
+  });
+
+  it('uploads custom profile avatar, restores OAuth provider photo, and removes avatar cleanly', async () => {
+    avatarUploaded = false;
+    avatarChoiceBody = null;
+    avatarDeleted = false;
+    sessionUser = {
+      ...sessionUser,
+      authProvider: 'google',
+      oauthAvatarUrl: 'https://lh3.googleusercontent.com/a/amina=s96-c',
+      avatarUrl: '',
+      avatarSource: 'dismissed',
+      needsAvatarChoice: false,
+    };
+    const swalSpy = vi.spyOn(getSwal(), 'fire').mockResolvedValue({ isConfirmed: true });
+
+    renderAccountRoute('/profile');
+
+    const fileInput = await screen.findByLabelText(/upload profile photo/i);
+    const pngFile = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'amina.png', {
+      type: 'image/png',
+    });
+    fireEvent.change(fileInput, { target: { files: [pngFile] } });
+
+    await waitFor(() => expect(avatarUploaded).toBe(true));
+    expect(swalSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        icon: 'success',
+        title: expect.stringMatching(/profile photo updated/i),
+      })
+    );
+
+    const useGoogleBtn = screen.getByRole('button', { name: /use google photo/i });
+    await waitFor(() => expect(useGoogleBtn).not.toBeDisabled());
+    fireEvent.click(useGoogleBtn);
+
+    await waitFor(() => expect(avatarChoiceBody).toEqual({ choice: 'provider' }));
+
+    const removeBtn = screen.getByRole('button', { name: /remove photo/i });
+    await waitFor(() => expect(removeBtn).not.toBeDisabled());
+    fireEvent.click(removeBtn);
+
+    await waitFor(() => expect(avatarDeleted).toBe(true));
   });
 });

@@ -18,6 +18,8 @@ describe('Helmet CSP media & image origin policy (unit)', () => {
     expect(csp).toContain("script-src 'self'");
     expect(csp).toContain('media-src \'self\' https://d2ol7oe51mr4n9.cloudfront.net');
     expect(csp).toContain('https://res.cloudinary.com https://d2ol7oe51mr4n9.cloudfront.net');
+    expect(csp).toContain('https://*.googleusercontent.com');
+    expect(csp).toContain('https://avatars.githubusercontent.com');
     expect(csp).not.toContain('unsafe-inline');
   });
 });

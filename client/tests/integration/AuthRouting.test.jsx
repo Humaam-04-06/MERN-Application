@@ -10,6 +10,9 @@ import { CartProvider, useCart } from '../../src/context/CartContext.jsx';
 import { ThemeProvider } from '../../src/context/ThemeContext.jsx';
 
 const server = setupServer(
+  http.get('/api/csrf-token', () =>
+    HttpResponse.json({ csrfToken: 'test-csrf-token' }, { status: 200 })
+  ),
   http.get('/api/auth/session', () =>
     HttpResponse.json({ authenticated: false, user: null }, { status: 200 })
   ),
@@ -473,5 +476,118 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: /user management/i }, { timeout: 4000 })
     ).toBeInTheDocument();
+  });
+
+  it('shows OAuthAvatarModal for Google/GitHub login with needsAvatarChoice=true and lets user keep provider photo or upload custom photo', async () => {
+    let sessionState = {
+      id: 'u-google-1',
+      name: 'Zara Lin',
+      email: 'zara@gmail.com',
+      role: 'user',
+      authProvider: 'google',
+      oauthAvatarUrl: 'https://lh3.googleusercontent.com/a/zara=s96-c',
+      avatarUrl: '',
+      avatarSource: 'none',
+      needsAvatarChoice: true,
+    };
+    let capturedChoice = null;
+
+    server.use(
+      http.get('/api/auth/session', () =>
+        HttpResponse.json({ authenticated: true, user: sessionState })
+      ),
+      http.get('/api/users/profile', () => HttpResponse.json({ user: sessionState })),
+      http.get('/api/orders/my', () =>
+        HttpResponse.json({
+          data: [],
+          pagination: { page: 1, pageSize: 10, totalItems: 0, totalPages: 1 },
+        })
+      ),
+      http.patch('/api/users/avatar/choice', async ({ request }) => {
+        capturedChoice = await request.json();
+        sessionState = {
+          ...sessionState,
+          avatarUrl: sessionState.oauthAvatarUrl,
+          avatarSource: 'google',
+          needsAvatarChoice: false,
+        };
+        return HttpResponse.json({ user: sessionState });
+      })
+    );
+
+    renderAppAt('/dashboard');
+
+    const dialog = await screen.findByRole('dialog', { name: /choose your profile photo/i });
+    expect(dialog).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(/signed in with google/i);
+    expect(screen.getByRole('button', { name: /use google photo/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/upload another photo/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /use google photo/i }));
+
+    await waitFor(() => expect(capturedChoice).toEqual({ choice: 'provider' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: /choose your profile photo/i })).not.toBeInTheDocument();
+    });
+  });
+
+  it('supports GitHub OAuth modal custom photo upload, Escape skip, and UserAvatar onError initials fallback', async () => {
+    let ghSession = {
+      id: 'u-gh-1',
+      name: 'Dev Malik',
+      email: 'dev@github.test',
+      role: 'user',
+      authProvider: 'github',
+      oauthAvatarUrl: 'https://avatars.githubusercontent.com/u/7712?v=4',
+      avatarUrl: '',
+      avatarSource: 'none',
+      needsAvatarChoice: true,
+    };
+    let uploadedCustom = false;
+
+    server.use(
+      http.get('/api/auth/session', () =>
+        HttpResponse.json({ authenticated: true, user: ghSession })
+      ),
+      http.get('/api/users/profile', () => HttpResponse.json({ user: ghSession })),
+      http.get('/api/orders/my', () =>
+        HttpResponse.json({
+          data: [],
+          pagination: { page: 1, pageSize: 10, totalItems: 0, totalPages: 1 },
+        })
+      ),
+      http.post('/api/users/avatar', () => {
+        uploadedCustom = true;
+        ghSession = {
+          ...ghSession,
+          avatarUrl: 'https://res.cloudinary.com/demo/image/upload/broken-avatar.png',
+          avatarSource: 'upload',
+          needsAvatarChoice: false,
+        };
+        return HttpResponse.json({ user: ghSession });
+      })
+    );
+
+    renderAppAt('/dashboard');
+
+    const dialog = await screen.findByRole('dialog', { name: /choose your profile photo/i });
+    expect(dialog).toHaveTextContent(/signed in with github/i);
+    expect(screen.getByRole('button', { name: /use github photo/i })).toBeInTheDocument();
+
+    const uploadInput = screen.getByLabelText(/upload another photo/i);
+    const jpgFile = new File([new Uint8Array([0xff, 0xd8, 0xff])], 'custom.jpg', {
+      type: 'image/jpeg',
+    });
+    fireEvent.change(uploadInput, { target: { files: [jpgFile] } });
+
+    await waitFor(() => expect(uploadedCustom).toBe(true));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: /choose your profile photo/i })).not.toBeInTheDocument();
+    });
+
+    // Broken uploaded image URL triggers UserAvatar onError fallback back to initials ("DM")
+    const avatarImg = await screen.findByRole('img', { name: /dev malik profile photo/i });
+    fireEvent.error(avatarImg);
+    expect(await screen.findByText('DM')).toBeInTheDocument();
   });
 });

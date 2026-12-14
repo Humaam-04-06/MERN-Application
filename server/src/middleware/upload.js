@@ -44,33 +44,41 @@ const multerMemory = multer({
 });
 
 /**
- * Express middleware handling single optional 'image' multipart field with magic-byte check.
+ * Creates a single-image multipart upload middleware enforcing size and magic-byte allowlist.
  */
-export function uploadProductImage(req, res, next) {
-  const handler = multerMemory.single('image');
-  handler(req, res, async (err) => {
-    if (err) {
-      if (err instanceof multer.MulterError) {
-        return next(
-          new AppError(422, 'UPLOAD_ERROR', err.message)
-        );
+export function createSingleImageUpload(fieldName) {
+  return function handleSingleImageUpload(req, res, next) {
+    const handler = multerMemory.single(fieldName);
+    handler(req, res, async (err) => {
+      if (err) {
+        if (err instanceof multer.MulterError) {
+          return next(
+            new AppError(422, 'UPLOAD_ERROR', err.message)
+          );
+        }
+        return next(err);
       }
-      return next(err);
-    }
 
-    if (!req.file) {
-      return next();
-    }
+      if (!req.file) {
+        return next();
+      }
 
-    try {
-      const detected = await validateImageBuffer(req.file.buffer);
-      req.validatedImage = {
-        buffer: req.file.buffer,
-        ...detected,
-      };
-      return next();
-    } catch (validationErr) {
-      return next(validationErr);
-    }
-  });
+      try {
+        const detected = await validateImageBuffer(req.file.buffer);
+        req.validatedImage = {
+          buffer: req.file.buffer,
+          ...detected,
+        };
+        return next();
+      } catch (validationErr) {
+        return next(validationErr);
+      }
+    });
+  };
 }
+
+/** Express middleware handling optional product 'image' multipart upload. */
+export const uploadProductImage = createSingleImageUpload('image');
+
+/** Express middleware handling user profile 'avatar' multipart upload. */
+export const uploadAvatarImage = createSingleImageUpload('avatar');

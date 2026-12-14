@@ -13,8 +13,15 @@ import { AccountSidebarShell } from '../components/account/AccountSidebarShell.j
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
+import { UserAvatar } from '../components/ui/UserAvatar.jsx';
 import { AUTH_ME_QUERY_KEY, useAuth } from '../context/AuthContext.jsx';
 import { api } from '../lib/api.js';
+import {
+  chooseOAuthAvatar,
+  deleteUserAvatar,
+  uploadAvatarFile,
+  validateAvatarFile,
+} from '../lib/avatarImage.js';
 import { alertSuccess, confirmDialog } from '../lib/sweetAlert.js';
 import {
   validateMfaUpdate,
@@ -129,8 +136,89 @@ export function ProfilePage() {
   const [mfaError, setMfaError] = useState('');
   const [savingMfa, setSavingMfa] = useState(false);
 
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarError, setAvatarError] = useState('');
+
   const profileErrorRef = useRef(null);
   const passwordErrorRef = useRef(null);
+
+  const syncAvatarUser = async (updatedUser) => {
+    if (!updatedUser) return;
+    auth.setUser(updatedUser);
+    queryClient.setQueryData(['user-profile', userScope], updatedUser);
+    await queryClient.invalidateQueries({ queryKey: AUTH_ME_QUERY_KEY });
+  };
+
+  const runAvatarMutation = async (action, successAlert, fallbackError) => {
+    setAvatarError('');
+    setAvatarBusy(true);
+    let updatedUser = null;
+    try {
+      updatedUser = await action();
+      await syncAvatarUser(updatedUser);
+    } catch (error) {
+      setAvatarError(extractApiError(error, fallbackError));
+      setAvatarBusy(false);
+      return;
+    }
+    setAvatarBusy(false);
+    await alertSuccess(successAlert);
+  };
+
+  const handleAvatarFileChange = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || avatarBusy) return;
+
+    const check = validateAvatarFile(file);
+    if (!check.ok) {
+      setAvatarError(check.error);
+      return;
+    }
+
+    await runAvatarMutation(
+      () => uploadAvatarFile(file),
+      {
+        title: 'Profile photo updated',
+        text: 'Your new avatar photo has been saved across your workspace.',
+      },
+      'Failed to upload profile photo.'
+    );
+  };
+
+  const handleUseOAuthAvatar = async () => {
+    if (avatarBusy) return;
+    const label = activeUser?.authProvider === 'github' ? 'GitHub' : 'Google';
+    await runAvatarMutation(
+      () => chooseOAuthAvatar('provider'),
+      {
+        title: 'Profile photo updated',
+        text: `Your ${label} photo is now active.`,
+      },
+      'Failed to apply OAuth profile photo.'
+    );
+  };
+
+  const handleRemoveAvatar = async () => {
+    if (avatarBusy || !activeUser?.avatarUrl) return;
+    const confirmed = await confirmDialog({
+      title: 'Remove profile photo?',
+      text: 'Your workspace badge will revert to your initials.',
+      confirmButtonText: 'Remove photo',
+      cancelButtonText: 'Keep photo',
+      danger: true,
+    });
+    if (!confirmed) return;
+
+    await runAvatarMutation(
+      () => deleteUserAvatar(),
+      {
+        title: 'Profile photo removed',
+        text: 'Your avatar has been cleared.',
+      },
+      'Failed to remove profile photo.'
+    );
+  };
 
   useEffect(() => {
     if (!activeUser || profileTouchedRef.current) return;
@@ -297,6 +385,63 @@ export function ProfilePage() {
               <h2 id="personal-info-heading" className="font-display text-2xl text-ink">
                 Personal Information
               </h2>
+            </div>
+
+            <div className="mt-5 rounded-[var(--radius-md)] border border-border bg-bg/60 p-4">
+              <div className="flex flex-wrap items-center gap-4">
+                <UserAvatar user={activeUser} size="xl" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div>
+                    <p className="text-sm font-medium text-ink">Profile photo</p>
+                    <p className="text-xs text-ink-muted">
+                      Upload a JPEG, PNG, or WebP photo (max 2 MB) to display in your navbar and dashboard.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label
+                      htmlFor="profile-avatar-upload"
+                      className="inline-flex h-9 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] border border-border bg-surface px-3 text-xs font-medium text-ink transition-colors hover:border-primary hover:bg-surface-muted focus-within:outline-2 focus-within:outline-primary"
+                    >
+                      <span>{avatarBusy ? 'Updating...' : 'Upload profile photo'}</span>
+                      <input
+                        id="profile-avatar-upload"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        disabled={avatarBusy}
+                        className="sr-only"
+                        onChange={handleAvatarFileChange}
+                      />
+                    </label>
+                    {activeUser?.oauthAvatarUrl && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={avatarBusy}
+                        onClick={handleUseOAuthAvatar}
+                      >
+                        Use {activeUser.authProvider === 'github' ? 'GitHub' : 'Google'} photo
+                      </Button>
+                    )}
+                    {activeUser?.avatarUrl && (
+                      <Button
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        disabled={avatarBusy}
+                        onClick={handleRemoveAvatar}
+                      >
+                        Remove photo
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+              {avatarError && (
+                <p role="alert" className="mt-3 text-xs text-danger">
+                  {avatarError}
+                </p>
+              )}
             </div>
 
             <form onSubmit={handleProfileSubmit} noValidate className="mt-5 space-y-4">

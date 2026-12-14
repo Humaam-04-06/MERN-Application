@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { User } from '../../models/User.js';
+import { isSafePublicHttpsUrl, User } from '../../models/User.js';
 import { generateNumericOtp, hashToken } from '../../utils/crypto.js';
 import { signAuthToken, verifyAuthToken } from '../../utils/jwt.js';
 
@@ -27,6 +27,11 @@ function sanitizeDisplayName(rawName, email) {
     .trim();
   if (localPart.length >= 2) return localPart.slice(0, 80);
   return 'STOW Member';
+}
+
+function sanitizeOAuthAvatarUrl(rawUrl) {
+  if (!isSafePublicHttpsUrl(rawUrl, 500)) return '';
+  return rawUrl.trim();
 }
 
 function sanitizeReturnTo(rawFrom, role = 'user') {
@@ -196,6 +201,7 @@ export function createOAuthService({ envConfig, authService, mailer, logger, fet
       providerId: String(profile.sub),
       email: String(profile.email).trim().toLowerCase(),
       name: sanitizeDisplayName(profile.name, profile.email),
+      avatarUrl: sanitizeOAuthAvatarUrl(profile.picture),
     };
   }
 
@@ -259,6 +265,7 @@ export function createOAuthService({ envConfig, authService, mailer, logger, fet
       providerId: String(ghUser.id),
       email: normalizedEmail,
       name: sanitizeDisplayName(ghUser.name || ghUser.login, normalizedEmail),
+      avatarUrl: sanitizeOAuthAvatarUrl(ghUser.avatar_url),
     };
   }
 
@@ -337,6 +344,13 @@ export function createOAuthService({ envConfig, authService, mailer, logger, fet
         user[providerField] = identity.providerId;
         dirty = true;
       }
+      if (identity.avatarUrl && user.oauthAvatarUrl !== identity.avatarUrl) {
+        user.oauthAvatarUrl = identity.avatarUrl;
+        if (user.avatarSource === provider) {
+          user.avatarUrl = identity.avatarUrl;
+        }
+        dirty = true;
+      }
       if (!user.isVerified) {
         // Prevent pre-hijacking: wipe attacker-submitted local password from unverified signup
         user.isVerified = true;
@@ -357,6 +371,8 @@ export function createOAuthService({ envConfig, authService, mailer, logger, fet
         role: 'user',
         authProvider: provider,
         [providerField]: identity.providerId,
+        oauthAvatarUrl: identity.avatarUrl || '',
+        avatarSource: 'none',
         isVerified: true,
         isActive: true,
       });

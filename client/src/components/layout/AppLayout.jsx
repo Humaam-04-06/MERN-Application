@@ -2,6 +2,7 @@ import { useContext, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { ThemeContext } from '../../context/ThemeContext.jsx';
+import { OAuthAvatarModal } from '../account/OAuthAvatarModal.jsx';
 import { Navbar } from './Navbar.jsx';
 import { SiteFooter } from './SiteFooter.jsx';
 
@@ -55,6 +56,7 @@ export function AppLayout() {
 
       {!isPortal && <SiteFooter />}
 
+      <OAuthAvatarModal />
       <Toaster richColors position="top-right" theme={toastTheme} />
     </div>
   );

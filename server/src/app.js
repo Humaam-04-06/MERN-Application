@@ -97,6 +97,7 @@ export function createApp({
     createUserRouter({
       envConfig,
       mailer: activeMailer,
+      imageStorage: activeStorage,
       logger,
       authLimiter,
       authMiddleware,

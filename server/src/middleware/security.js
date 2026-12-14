@@ -16,6 +16,8 @@ export function createSecurityMiddleware(envConfig) {
           'data:',
           'https://res.cloudinary.com',
           'https://d2ol7oe51mr4n9.cloudfront.net',
+          'https://*.googleusercontent.com',
+          'https://avatars.githubusercontent.com',
         ],
         mediaSrc: ["'self'", 'https://d2ol7oe51mr4n9.cloudfront.net'],
         connectSrc: ["'self'", ...envConfig.CLIENT_ORIGINS],

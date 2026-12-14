@@ -337,4 +337,74 @@ describe('Phase 7 User Profile, Admin User Management & Dashboard (integration)'
       .expect(409);
     expect(delWithOrders.body.error.code).toBe('USER_HAS_ORDERS');
   });
+
+  it('supports OAuth provider avatar choice, custom magic-byte avatar upload, and avatar removal without leaking avatarPublicId', async () => {
+    const validPng = Buffer.from(
+      '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082',
+      'hex'
+    );
+    const oauthUser = await User.create({
+      name: 'Nadia OAuth',
+      email: 'nadia-oauth@example.com',
+      passwordHash: await hashPassword('StrongPassword1'),
+      role: 'user',
+      authProvider: 'github',
+      githubId: 'gh-9901',
+      oauthAvatarUrl: 'https://avatars.githubusercontent.com/u/9901?v=4',
+      avatarSource: 'none',
+      isVerified: true,
+      isActive: true,
+    });
+
+    const session = await loginAs(app, 'nadia-oauth@example.com', 'StrongPassword1');
+    expect(session.user.needsAvatarChoice).toBe(true);
+
+    // 1) Pick GitHub provider avatar
+    const chooseProviderRes = await request(app)
+      .patch('/api/users/avatar/choice')
+      .set('Cookie', session.cookies)
+      .set('X-CSRF-Token', session.csrfToken)
+      .send({ choice: 'provider' })
+      .expect(200);
+
+    expect(chooseProviderRes.body.user.avatarUrl).toBe(
+      'https://avatars.githubusercontent.com/u/9901?v=4'
+    );
+    expect(chooseProviderRes.body.user.needsAvatarChoice).toBe(false);
+    expect(chooseProviderRes.body.user.avatarSource).toBe('github');
+
+    // 2) Reject fake-extension non-image file
+    await request(app)
+      .post('/api/users/avatar')
+      .set('Cookie', session.cookies)
+      .set('X-CSRF-Token', session.csrfToken)
+      .attach('avatar', Buffer.from('<svg onload=alert(1)></svg>'), {
+        filename: 'evil.png',
+        contentType: 'image/png',
+      })
+      .expect(422);
+
+    // 3) Upload valid PNG avatar
+    const uploadRes = await request(app)
+      .post('/api/users/avatar')
+      .set('Cookie', session.cookies)
+      .set('X-CSRF-Token', session.csrfToken)
+      .attach('avatar', validPng, { filename: 'avatar.png', contentType: 'image/png' })
+      .expect(200);
+
+    expect(uploadRes.body.user.avatarSource).toBe('upload');
+    expect(uploadRes.body.user.avatarUrl).toMatch(/^(https:\/\/|data:image\/png;base64,)/);
+    expect(uploadRes.body.user.avatarPublicId).toBeUndefined();
+
+    // 4) Delete avatar cleanly
+    const delRes = await request(app)
+      .delete('/api/users/avatar')
+      .set('Cookie', session.cookies)
+      .set('X-CSRF-Token', session.csrfToken)
+      .expect(200);
+
+    expect(delRes.body.user.avatarUrl).toBe('');
+    expect(delRes.body.user.needsAvatarChoice).toBe(false);
+    expect(oauthUser._id).toBeTruthy();
+  });
 });

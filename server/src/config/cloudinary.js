@@ -20,7 +20,7 @@ export function createImageStorage(envConfig) {
     });
   }
 
-  async function uploadImage(buffer) {
+  async function uploadImage(buffer, opts = {}) {
     if (!configured) {
       throw new AppError(
         503,
@@ -29,10 +29,11 @@ export function createImageStorage(envConfig) {
       );
     }
 
+    const folder = opts.folder || 'smart_inventory/products';
     return new Promise((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
         {
-          folder: 'smart_inventory/products',
+          folder,
           resource_type: 'image',
           allowed_formats: ['jpg', 'png', 'webp'],
           transformation: [{ flags: 'strip_profile' }],
@@ -59,5 +60,5 @@ export function createImageStorage(envConfig) {
     await cloudinary.uploader.destroy(publicId, { resource_type: 'image' });
   }
 
-  return { uploadImage, deleteImage };
+  return { isConfigured: configured, uploadImage, deleteImage };
 }

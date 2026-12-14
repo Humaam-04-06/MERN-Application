@@ -310,4 +310,48 @@ describe('Google & GitHub OAuth Integration', () => {
     expect(claimed.passwordHash).toBeUndefined();
     expect(claimed.tokenVersion).toBe(2);
   });
+
+  it('captures provider avatar into oauthAvatarUrl and sets needsAvatarChoice=true on first OAuth sign-in', async () => {
+    const fakeFetch = async (url) => {
+      if (String(url).startsWith('https://oauth2.googleapis.com/token')) {
+        return { ok: true, json: async () => ({ access_token: 'tok-avatar' }) };
+      }
+      if (String(url).startsWith('https://openidconnect.googleapis.com/v1/userinfo')) {
+        return {
+          ok: true,
+          json: async () => ({
+            sub: 'google-avatar-sub-1',
+            email: 'avatar-user@example.com',
+            email_verified: true,
+            name: 'Zara Lin',
+            picture: 'https://lh3.googleusercontent.com/a/example-photo=s96-c',
+          }),
+        };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    };
+
+    const { app } = buildOAuthApp({ oauthFetch: fakeFetch });
+    const startRes = await request(app).get('/api/auth/oauth/google');
+    const state = new URL(startRes.headers.location).searchParams.get('state');
+    const initCookies = mergeCookies([], startRes.headers['set-cookie']);
+
+    const cbRes = await request(app)
+      .get(`/api/auth/oauth/google/callback?code=ok&state=${encodeURIComponent(state)}`)
+      .set('Cookie', initCookies);
+
+    expect(cbRes.status).toBe(302);
+    const authCookies = mergeCookies(initCookies, cbRes.headers['set-cookie']);
+
+    const sessionRes = await request(app)
+      .get('/api/auth/session')
+      .set('Cookie', authCookies)
+      .expect(200);
+
+    expect(sessionRes.body.user.oauthAvatarUrl).toBe(
+      'https://lh3.googleusercontent.com/a/example-photo=s96-c'
+    );
+    expect(sessionRes.body.user.avatarUrl).toBe('');
+    expect(sessionRes.body.user.needsAvatarChoice).toBe(true);
+  });
 });

@@ -1,4 +1,4 @@
-import { Moon, Package, Sun, User } from 'lucide-react';
+import { Moon, Package, Sun } from 'lucide-react';
 import { useCallback, useContext, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useCart } from '../../context/CartContext.jsx';
 import { ThemeContext } from '../../context/ThemeContext.jsx';
 import CardNav, { sanitizeNavUrl } from '../ui/CardNav.jsx';
+import { UserAvatar } from '../ui/UserAvatar.jsx';
 
 function RouterLink({ href, ...props }) {
   const safeHref = sanitizeNavUrl(href);
@@ -136,9 +137,9 @@ export function Navbar({ floating = false }) {
       {isAuthenticated && user?.name && (
         <span
           data-testid="navbar-user-badge"
-          className="hidden min-[440px]:inline-flex max-w-28 sm:max-w-36 items-center gap-1.5 truncate rounded-full border border-border bg-surface-muted px-2.5 py-1 text-xs text-ink"
+          className="hidden min-[440px]:inline-flex max-w-32 sm:max-w-40 items-center gap-1.5 truncate rounded-full border border-border bg-surface-muted py-0.5 pr-2.5 pl-1 text-xs text-ink"
         >
-          <User className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <UserAvatar user={user} size="xs" />
           <span className="truncate">{user.name}</span>
         </span>
       )}

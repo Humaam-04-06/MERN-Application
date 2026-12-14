@@ -7,15 +7,7 @@ import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { ThemeContext } from '../../context/ThemeContext.jsx';
 import { Sidebar, SidebarBody, SidebarLink } from '../ui/sidebar.tsx';
-
-function getInitials(name = '') {
-  const parts = String(name).trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'ST';
-  return parts
-    .slice(0, 2)
-    .map((part) => part[0].toUpperCase())
-    .join('');
-}
+import { UserAvatar } from '../ui/UserAvatar.jsx';
 
 function BrandWordmark({ open, label, href }) {
   return (
@@ -140,14 +132,7 @@ export function WorkspaceSidebarShell({
               link={{
                 label: displayName,
                 href: footerHref,
-                icon: (
-                  <span
-                    aria-hidden="true"
-                    className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-ink"
-                  >
-                    {getInitials(displayName)}
-                  </span>
-                ),
+                icon: <UserAvatar user={auth.user} size="sm" />,
               }}
               aria-current={isProfileActive ? 'page' : undefined}
               onClick={() => setOpen(false)}

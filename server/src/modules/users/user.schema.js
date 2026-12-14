@@ -65,3 +65,9 @@ export const updateMfaSchema = z
       (!data.mfaEnabled && data.mfaMethod === 'none'),
     { message: 'mfaMethod must match mfaEnabled state', path: ['mfaMethod'] }
   );
+
+export const avatarChoiceSchema = z
+  .object({
+    choice: z.enum(['provider', 'skip']),
+  })
+  .strict();

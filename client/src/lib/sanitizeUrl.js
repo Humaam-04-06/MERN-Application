@@ -60,3 +60,17 @@ export function sanitizeImageUrl(rawUrl, fallback = '') {
 
   return fallback;
 }
+
+/** Sanitizes profile avatar URLs, allowing https:, safe relative paths, and PNG/JPEG/WebP data URIs. */
+export function sanitizeAvatarUrl(rawUrl, fallback = '') {
+  if (typeof rawUrl !== 'string') return fallback;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 750_000) return fallback;
+
+  const normalized = trimmed.replace(/[\u0000-\u0020]+/g, '');
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(normalized)) {
+    return trimmed;
+  }
+
+  return sanitizeImageUrl(trimmed, fallback);
+}

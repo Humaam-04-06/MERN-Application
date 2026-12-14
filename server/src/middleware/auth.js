@@ -1,4 +1,4 @@
-import { User } from '../models/User.js';
+import { isOAuthAvatarChoicePending, User } from '../models/User.js';
 import { verifyAuthToken } from '../utils/jwt.js';
 import { AppError } from './errorHandler.js';
 
@@ -65,6 +65,10 @@ export function createAuthMiddleware({ envConfig }) {
         phone: user.phone,
         role: user.role,
         authProvider: user.authProvider || 'local',
+        avatarUrl: user.avatarUrl || '',
+        oauthAvatarUrl: user.oauthAvatarUrl || '',
+        avatarSource: user.avatarSource || 'none',
+        needsAvatarChoice: isOAuthAvatarChoicePending(user),
         hasPassword: Boolean(user.passwordHash),
         isVerified: user.isVerified,
         isActive: user.isActive,

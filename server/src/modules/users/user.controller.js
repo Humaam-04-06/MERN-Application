@@ -13,6 +13,33 @@ export function createUserController(userService) {
       }
     },
 
+    uploadAvatar: async (req, res, next) => {
+      try {
+        const user = await userService.uploadAvatar(req.user.id, req.validatedImage);
+        res.status(200).json({ user });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    setAvatarChoice: async (req, res, next) => {
+      try {
+        const user = await userService.setAvatarChoice(req.user.id, req.body);
+        res.status(200).json({ user });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    removeAvatar: async (req, res, next) => {
+      try {
+        const user = await userService.removeAvatar(req.user.id);
+        res.status(200).json({ user });
+      } catch (err) {
+        next(err);
+      }
+    },
+
     changePassword: async (req, res, next) => {
       try {
         await userService.changePassword(req.user.id, req.body, res);

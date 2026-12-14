@@ -1,10 +1,13 @@
-import { useContext, useEffect } from 'react';
+import { lazy, Suspense, useContext, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { ThemeContext } from '../../context/ThemeContext.jsx';
 import { OAuthAvatarModal } from '../account/OAuthAvatarModal.jsx';
 import { Navbar } from './Navbar.jsx';
-import { SiteFooter } from './SiteFooter.jsx';
+
+const SiteFooter = lazy(() =>
+  import('./SiteFooter.jsx').then((m) => ({ default: m.SiteFooter }))
+);
 
 const FULL_BLEED_PATHS = new Set([
   '/',
@@ -54,7 +57,18 @@ export function AppLayout() {
         <Outlet />
       </main>
 
-      {!isPortal && <SiteFooter />}
+      {!isPortal && (
+        <Suspense
+          fallback={
+            <footer
+              aria-label="Site footer loading"
+              className="min-h-[600px] border-t border-border bg-bg"
+            />
+          }
+        >
+          <SiteFooter />
+        </Suspense>
+      )}
 
       <OAuthAvatarModal />
       <Toaster richColors position="top-right" theme={toastTheme} />

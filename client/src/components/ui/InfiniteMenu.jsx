@@ -887,9 +887,11 @@ const InfiniteMenu = ({
     };
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       state.width = Math.max(1, root.clientWidth);
       state.height = Math.max(1, root.clientHeight);
+      const isCompact =
+        state.width < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+      const dpr = Math.min(window.devicePixelRatio || 1, isCompact ? 1.5 : 2);
       canvas.width = Math.round(state.width * dpr);
       canvas.height = Math.round(state.height * dpr);
       render();

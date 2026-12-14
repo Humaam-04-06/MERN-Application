@@ -137,7 +137,10 @@ function RouterAwareButton({
       setHasWebglSlot(false);
       return undefined;
     }
-    if (activeVelourSlots.size >= MAX_ACTIVE_VELOUR_GL) {
+    const isCoarseTouch =
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+    if (isCoarseTouch || activeVelourSlots.size >= MAX_ACTIVE_VELOUR_GL) {
       setHasWebglSlot(false);
       return undefined;
     }
@@ -246,7 +249,7 @@ function RouterAwareButton({
           className
         )}
         aria-disabled={disabled || undefined}
-        style={{ width: widthEstimate, height: dim.height, ...style }}
+        style={{ width: widthEstimate, maxWidth: '100%', height: dim.height, ...style }}
         onClick={handleWrapperClick}
       >
         <VelourBolster

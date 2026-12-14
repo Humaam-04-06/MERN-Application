@@ -846,26 +846,7 @@
         useEffect(() => {
             const root = rootRef.current
             if (!root) return
-            const ro = new ResizeObserver((entries) => {
-                const r = entries[0].contentRect
-                if (r.width > 0 && r.height > 0) {
-                    setSize((s) => (Math.abs(s.w - r.width) < 0.5 && Math.abs(s.h - r.height) < 0.5 ? s : { w: r.width, h: r.height }))
-                    state.shownDirty = true
-                    // Through the ref: a no-op until the GL path installs wake().
-                    wakeRef.current()
-                }
-            })
-            ro.observe(root)
-
-            if (forceFallback) {
-                setFallback(true)
-                return () => ro.disconnect()
-            }
-            const canvas = canvasRef.current
-            if (!canvas) return () => ro.disconnect()
-            setFallback(false)
-
-            // ---------------------------------------------------------- state
+            // Declare mutable animation state before ResizeObserver so synchronous/fallback callbacks never hit TDZ.
             const state = {
                 hov: 0,
                 relT: -1,
@@ -900,6 +881,25 @@
                 lost: false,
             }
             const pt = { has: false, x: 0, y: 0, dirty: false, down: false, focus: false, bx: 0, by: 0, lastBx: 0, lastBy: 0 }
+
+            const ro = new ResizeObserver((entries) => {
+                const rect = entries[0]?.contentRect
+                if (rect && rect.width > 0 && rect.height > 0) {
+                    setSize((s) => (Math.abs(s.w - rect.width) < 0.5 && Math.abs(s.h - rect.height) < 0.5 ? s : { w: rect.width, h: rect.height }))
+                    state.shownDirty = true
+                    // Through the ref: a no-op until the GL path installs wake().
+                    wakeRef.current()
+                }
+            })
+            ro.observe(root)
+
+            if (forceFallback) {
+                setFallback(true)
+                return () => ro.disconnect()
+            }
+            const canvas = canvasRef.current
+            if (!canvas) return () => ro.disconnect()
+            setFallback(false)
 
             const glOpts: WebGLContextAttributes = {
                 alpha: true,

@@ -7,6 +7,7 @@ import {
   buildPasswordResetEmail,
   buildVerificationConfirmedEmail,
   buildVerificationEmail,
+  buildWelcomeEmail,
   sanitizeEmailHeader,
 } from './emailTemplates.js';
 
@@ -81,6 +82,13 @@ export function createMailer({ transport, envConfig, from, logger }) {
         'user.verified',
         to,
         buildVerificationConfirmedEmail({ name, loginUrl, allowedOrigins })
+      ),
+
+    sendWelcomeEmail: ({ to, name, provider, dashboardUrl }) =>
+      deliver(
+        'user.welcome',
+        to,
+        buildWelcomeEmail({ name, provider, dashboardUrl, allowedOrigins })
       ),
 
     sendPasswordResetEmail: ({ to, name, resetUrl }) =>

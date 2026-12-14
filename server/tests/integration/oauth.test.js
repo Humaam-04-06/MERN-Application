@@ -17,6 +17,9 @@ function createFakeMailer() {
     sent,
     sendVerificationEmail: async () => {},
     sendVerificationConfirmedEmail: async () => {},
+    sendWelcomeEmail: async (payload) => {
+      sent.push({ type: 'welcome', ...payload });
+    },
     sendPasswordResetEmail: async () => {},
     sendPasswordChangedEmail: async () => {},
     sendMfaOtpEmail: async (payload) => {
@@ -123,7 +126,7 @@ describe('Google & GitHub OAuth Integration', () => {
       throw new Error(`Unexpected fetch URL: ${url}`);
     };
 
-    const { app } = buildOAuthApp({ oauthFetch: fakeFetch });
+    const { app, mailer } = buildOAuthApp({ oauthFetch: fakeFetch });
 
     const startRes = await request(app).get('/api/auth/oauth/google?from=%2Forders');
     expect(startRes.status).toBe(302);
@@ -183,7 +186,7 @@ describe('Google & GitHub OAuth Integration', () => {
       throw new Error(`Unexpected URL: ${url}`);
     };
 
-    const { app } = buildOAuthApp({ oauthFetch: fakeFetch });
+    const { app, mailer } = buildOAuthApp({ oauthFetch: fakeFetch });
 
     // Tampered state
     const startRes = await request(app).get('/api/auth/oauth/google');
@@ -292,7 +295,7 @@ describe('Google & GitHub OAuth Integration', () => {
       throw new Error(`Unexpected URL: ${url}`);
     };
 
-    const { app } = buildOAuthApp({ oauthFetch: fakeFetch });
+    const { app, mailer } = buildOAuthApp({ oauthFetch: fakeFetch });
     const startRes = await request(app).get('/api/auth/oauth/google?from=%2Fadmin');
     const state = new URL(startRes.headers.location).searchParams.get('state');
     const cookies = mergeCookies([], startRes.headers['set-cookie']);
@@ -331,7 +334,7 @@ describe('Google & GitHub OAuth Integration', () => {
       throw new Error(`Unexpected URL: ${url}`);
     };
 
-    const { app } = buildOAuthApp({ oauthFetch: fakeFetch });
+    const { app, mailer } = buildOAuthApp({ oauthFetch: fakeFetch });
     const startRes = await request(app).get('/api/auth/oauth/google');
     const state = new URL(startRes.headers.location).searchParams.get('state');
     const initCookies = mergeCookies([], startRes.headers['set-cookie']);
@@ -353,5 +356,68 @@ describe('Google & GitHub OAuth Integration', () => {
     );
     expect(sessionRes.body.user.avatarUrl).toBe('');
     expect(sessionRes.body.user.needsAvatarChoice).toBe(true);
+
+    // Brand-new OAuth signup must receive a STOW welcome email once
+    const welcomeEmails = mailer.sent.filter((m) => m.type === 'welcome');
+    expect(welcomeEmails).toHaveLength(1);
+    expect(welcomeEmails[0]).toEqual(
+      expect.objectContaining({
+        to: 'avatar-user@example.com',
+        provider: 'google',
+        dashboardUrl: 'http://localhost:5173/dashboard',
+      })
+    );
+  });
+
+  it('sends OAuth welcome email only on first account creation and still logs in if SMTP fails', async () => {
+    const fakeFetch = async (url) => {
+      if (String(url).startsWith('https://github.com/login/oauth/access_token')) {
+        return { ok: true, json: async () => ({ access_token: 'gh-tok-welcome' }) };
+      }
+      if (String(url) === 'https://api.github.com/user') {
+        return { ok: true, json: async () => ({ id: 90125, login: 'octodev', name: 'Octo Dev' }) };
+      }
+      if (String(url).startsWith('https://api.github.com/user/emails')) {
+        return {
+          ok: true,
+          json: async () => [{ email: 'octo-welcome@example.com', primary: true, verified: true }],
+        };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    };
+
+    const { app, mailer } = buildOAuthApp({ oauthFetch: fakeFetch });
+    mailer.sendWelcomeEmail = async () => {
+      throw new Error('Transient SMTP failure');
+    };
+
+    const firstStart = await request(app).get('/api/auth/oauth/github');
+    const firstState = new URL(firstStart.headers.location).searchParams.get('state');
+    const firstCookies = mergeCookies([], firstStart.headers['set-cookie']);
+
+    const firstCb = await request(app)
+      .get(`/api/auth/oauth/github/callback?code=ok&state=${encodeURIComponent(firstState)}`)
+      .set('Cookie', firstCookies);
+
+    // Login still succeeds cleanly even if welcome SMTP rejects
+    expect(firstCb.status).toBe(302);
+    expect(firstCb.headers.location).toBe('http://localhost:5173/dashboard');
+
+    let welcomeCalls = 0;
+    mailer.sendWelcomeEmail = async () => {
+      welcomeCalls += 1;
+    };
+
+    // Returning login must NOT send duplicate welcome email
+    const repeatStart = await request(app).get('/api/auth/oauth/github');
+    const repeatState = new URL(repeatStart.headers.location).searchParams.get('state');
+    const repeatCookies = mergeCookies([], repeatStart.headers['set-cookie']);
+    const repeatCb = await request(app)
+      .get(`/api/auth/oauth/github/callback?code=ok&state=${encodeURIComponent(repeatState)}`)
+      .set('Cookie', repeatCookies);
+
+    expect(repeatCb.status).toBe(302);
+    expect(repeatCb.headers.location).toBe('http://localhost:5173/dashboard');
+    expect(welcomeCalls).toBe(0);
   });
 });

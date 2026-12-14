@@ -7,6 +7,7 @@ import {
   buildPasswordResetEmail,
   buildVerificationConfirmedEmail,
   buildVerificationEmail,
+  buildWelcomeEmail,
   escapeHtml,
   sanitizeEmailHeader,
   STOW_EMAIL_THEME,
@@ -178,5 +179,17 @@ describe('emailTemplates (unit)', () => {
     expect(otpEmail.html).toContain('482913');
     expect(otpEmail.html).toContain('#3F612D');
     expect(otpEmail.text).toContain('482913');
+
+    const welcomeEmail = buildWelcomeEmail({
+      name: 'Zara <script>bad()</script>',
+      provider: 'google',
+      dashboardUrl: 'https://stow.example.com/dashboard',
+    });
+    expect(welcomeEmail.subject).toContain('Welcome to STOW');
+    expect(welcomeEmail.html).toContain('Google');
+    expect(welcomeEmail.html).not.toContain('<script>bad()');
+    expect(welcomeEmail.html).toContain('#3F612D');
+    expect(welcomeEmail.html).toContain('https://stow.example.com/dashboard');
+    expect(welcomeEmail.text).toContain('https://stow.example.com/dashboard');
   });
 });

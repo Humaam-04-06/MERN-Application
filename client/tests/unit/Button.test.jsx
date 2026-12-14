@@ -117,4 +117,67 @@ describe('Button design system (VelourBolster + RadialRevealButton)', () => {
     expect(fallbackBtn.style.width).toBe('100%');
     expect(fallbackBtn.style.height).toBe('100%');
   });
+
+  it('does not throw TDZ ReferenceError when ResizeObserver fires immediately on fallback or WebGL VelourBolster', () => {
+    const OriginalRO = globalThis.ResizeObserver;
+    const roErrors = [];
+    globalThis.ResizeObserver = class ImmediateResizeObserver {
+      constructor(cb) {
+        this.cb = cb;
+      }
+      observe(el) {
+        try {
+          this.cb([{ target: el, contentRect: { width: 180, height: 44 } }]);
+        } catch (err) {
+          roErrors.push(err);
+        }
+      }
+      unobserve() {}
+      disconnect() {}
+    };
+
+    try {
+      render(
+        <MemoryRouter>
+          {Array.from({ length: 8 }, (_, idx) => (
+            <Button key={idx} variant="primary">
+              Action {idx}
+            </Button>
+          ))}
+        </MemoryRouter>
+      );
+      expect(roErrors).toHaveLength(0);
+    } finally {
+      globalThis.ResizeObserver = OriginalRO;
+    }
+  });
+
+  it('uses lightweight CSS bolster instead of WebGL canvases on coarse-pointer mobile/touch devices', () => {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query) => ({
+      matches: query === '(pointer: coarse)',
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+
+    try {
+      const onClick = vi.fn();
+      const { container } = render(
+        <MemoryRouter>
+          <Button variant="primary" onClick={onClick}>
+            Mobile Tap
+          </Button>
+        </MemoryRouter>
+      );
+      expect(container.querySelectorAll('canvas')).toHaveLength(0);
+      const hitBtn = screen.getByRole('button', { name: 'Mobile Tap' });
+      expect(hitBtn).toHaveAttribute('data-vb-hit');
+      expect(container.firstElementChild?.style.maxWidth).toBe('100%');
+      fireEvent.click(hitBtn);
+      expect(onClick).toHaveBeenCalledTimes(1);
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
+  });
 });

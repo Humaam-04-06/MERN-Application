@@ -332,6 +332,8 @@ export function createOAuthService({ envConfig, authService, mailer, logger, fet
         '+passwordHash +googleId +githubId'
       ));
 
+    let shouldSendWelcome = false;
+
     if (user) {
       if (!user.isActive) {
         return loginErrorRedirect(res, 'account_deactivated');
@@ -360,6 +362,7 @@ export function createOAuthService({ envConfig, authService, mailer, logger, fet
         user.emailVerificationExpires = undefined;
         user.tokenVersion += 1;
         dirty = true;
+        shouldSendWelcome = true;
       }
       if (dirty) {
         await user.save();
@@ -376,6 +379,23 @@ export function createOAuthService({ envConfig, authService, mailer, logger, fet
         isVerified: true,
         isActive: true,
       });
+      shouldSendWelcome = true;
+    }
+
+    if (shouldSendWelcome && mailer?.sendWelcomeEmail) {
+      try {
+        await mailer.sendWelcomeEmail({
+          to: user.email,
+          name: user.name,
+          provider,
+          dashboardUrl: `${primaryClientOrigin}/dashboard`,
+        });
+      } catch (err) {
+        logger?.warn(
+          { provider, errMessage: err?.message },
+          'OAuth welcome email delivery failed'
+        );
+      }
     }
 
     if (user.mfaEnabled && user.mfaMethod !== 'none') {

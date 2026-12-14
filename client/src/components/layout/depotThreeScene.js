@@ -157,12 +157,15 @@ export async function mountDepotScene({
   const measureCanvas = document.createElement('canvas');
   const measureCtx = measureCanvas.getContext('2d');
 
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const isCompactDevice =
+    stageEl.clientWidth < 768 ||
+    Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+  const dpr = Math.min(window.devicePixelRatio || 1, isCompactDevice ? 1.5 : 2);
   renderer.setPixelRatio(dpr);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(20, 1440 / 900, 100, 16000);
@@ -171,7 +174,8 @@ export async function mountDepotScene({
   const hemi = new THREE.HemisphereLight(0xffffff, 0xd27a5e, 0.22);
   const keyLight = new THREE.DirectionalLight(0xfffaf4, 0.78);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(2048, 2048);
+  const shadowSize = isCompactDevice ? 1024 : 2048;
+  keyLight.shadow.mapSize.set(shadowSize, shadowSize);
   keyLight.shadow.radius = 6;
   keyLight.shadow.bias = -0.0006;
   keyLight.shadow.normalBias = 0.6;
@@ -642,10 +646,26 @@ export async function mountDepotScene({
   let currentHang = null;
   let depBounced = false;
 
+  let lastTime = performance.now();
+  let rafId = 0;
+  let alive = true;
+  let isSceneVisible = true;
+
+  const wakeRender = () => {
+    if (!alive) return;
+    lastTime = performance.now();
+    if (!rafId && isSceneVisible) {
+      rafId = requestAnimationFrame(renderFrame);
+    }
+  };
+
   const startPhase = (nextPhase, durationSec) => {
     phase = nextPhase;
     phaseElapsed = 0;
     phaseDuration = getReducedMotion?.() ? 0 : durationSec;
+    if (nextPhase !== 'idle') {
+      wakeRender();
+    }
   };
 
   const beginPick = (id) => {
@@ -693,10 +713,6 @@ export async function mountDepotScene({
       }
     }
   };
-
-  let lastTime = performance.now();
-  let rafId = 0;
-  let alive = true;
 
   const stepAnimation = (dt) => {
     if (phase === 'idle') return;
@@ -812,13 +828,18 @@ export async function mountDepotScene({
   };
 
   const renderFrame = (now) => {
-    if (!alive) return;
+    rafId = 0;
+    if (!alive || !isSceneVisible) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
     stepAnimation(dt);
-    syncCraneMeshes();
-    renderer.render(scene, camera);
-    rafId = requestAnimationFrame(renderFrame);
+    if (isSceneVisible) {
+      syncCraneMeshes();
+      renderer.render(scene, camera);
+    }
+    if (phase !== 'idle') {
+      rafId = requestAnimationFrame(renderFrame);
+    }
   };
 
   const raycaster = new THREE.Raycaster();
@@ -875,6 +896,10 @@ export async function mountDepotScene({
         projectOpenCard(obj, currentHang);
       }
     }
+    if (isSceneVisible) {
+      syncCraneMeshes();
+      renderer.render(scene, camera);
+    }
   };
 
   canvasEl.addEventListener('pointermove', onPointerMove, { passive: true });
@@ -885,10 +910,28 @@ export async function mountDepotScene({
     typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
   resizeObserver?.observe(stageEl);
 
+  const visibilityObserver =
+    typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver((entries) => {
+          isSceneVisible = entries.some((entry) => entry.isIntersecting);
+          if (isSceneVisible) {
+            renderer.render(scene, camera);
+            if (phase !== 'idle') {
+              wakeRender();
+            }
+          } else if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        })
+      : null;
+  visibilityObserver?.observe(stageEl);
+
   const onCanvasContextLost = (event) => {
     event.preventDefault();
     alive = false;
     cancelAnimationFrame(rafId);
+    rafId = 0;
     onContextLost?.();
   };
   canvasEl.addEventListener('webglcontextlost', onCanvasContextLost);
@@ -896,7 +939,6 @@ export async function mountDepotScene({
   updateCameraAndRail();
   syncCraneMeshes();
   renderer.render(scene, camera);
-  rafId = requestAnimationFrame(renderFrame);
 
   return {
     selectContainer,
@@ -906,7 +948,9 @@ export async function mountDepotScene({
     dispose: () => {
       alive = false;
       cancelAnimationFrame(rafId);
+      rafId = 0;
       resizeObserver?.disconnect();
+      visibilityObserver?.disconnect();
       canvasEl.removeEventListener('pointermove', onPointerMove);
       canvasEl.removeEventListener('click', onCanvasClick);
       canvasEl.removeEventListener('webglcontextlost', onCanvasContextLost);

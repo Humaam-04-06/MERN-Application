@@ -209,6 +209,38 @@ export function buildVerificationConfirmedEmail({
   };
 }
 
+export function buildWelcomeEmail({
+  name,
+  provider = 'google',
+  dashboardUrl,
+  allowedOrigins,
+}) {
+  const safeName = escapeHtml(name);
+  const plainName = sanitizePlainText(name);
+  const providerLabel = provider === 'github' ? 'GitHub' : 'Google';
+  const safeUrl = assertSafeHttpUrl(dashboardUrl, allowedOrigins);
+  const escapedUrl = escapeHrefUrl(safeUrl);
+
+  return {
+    subject: sanitizeEmailHeader('Welcome to STOW — Your Stockroom Account is Ready'),
+    html: wrapHtmlLayout(
+      'Welcome to STOW',
+      `<p style="margin:0 0 12px;">Hi ${safeName},</p>
+       <p style="margin:0 0 6px;">Your STOW account has been created using <strong>${providerLabel}</strong> sign-in and is ready for browsing catalog stock, managing orders, and downloading PDF invoices.</p>
+       ${renderActionButton(escapedUrl, 'Open STOW Dashboard')}
+       ${renderCallout(
+         'Quick tip',
+         'You can pick your provider photo or upload a custom profile avatar anytime from your Profile page.'
+       )}`,
+      {
+        eyebrow: 'WELCOME TO STOW',
+        preheader: 'Your STOW account is ready for dispatch and order tracking.',
+      }
+    ),
+    text: `Hi ${plainName},\n\nWelcome to STOW! Your account was created via ${providerLabel} sign-in.\n\nOpen your dashboard: ${safeUrl}`,
+  };
+}
+
 export function buildPasswordResetEmail({ name, resetUrl, allowedOrigins }) {
   const safeName = escapeHtml(name);
   const plainName = sanitizePlainText(name);

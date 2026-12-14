@@ -1,7 +1,50 @@
 import { ArrowDown01Icon, Tick02Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { forwardRef, useEffect, useId, useRef, useState } from 'react';
+import { forwardRef, useEffect, useId, useReducer, useRef } from 'react';
 import { cn } from '../../lib/cn.js';
+
+/** Explicit combobox listbox reducer synchronizing open/closed state, placement, and active index. */
+export function selectReducer(state, action) {
+  switch (action.type) {
+    case 'OPEN':
+      return {
+        status: 'open',
+        dropUp: Boolean(action.dropUp),
+        highlightedIndex: action.selectedIndex >= 0 ? action.selectedIndex : 0,
+      };
+    case 'CLOSE':
+      return state.status === 'closed' ? state : { ...state, status: 'closed' };
+    case 'MOVE': {
+      const count = action.count || 0;
+      if (count <= 0) return state;
+      const baseIndex =
+        state.status === 'open'
+          ? state.highlightedIndex
+          : action.selectedIndex >= 0
+            ? action.selectedIndex
+            : 0;
+      const nextIndex =
+        state.status === 'closed' && action.delta === 1
+          ? action.selectedIndex >= 0
+            ? (action.selectedIndex + 1) % count
+            : 0
+          : (baseIndex + action.delta + count) % count;
+      return {
+        status: 'open',
+        dropUp: state.status === 'open' ? state.dropUp : Boolean(action.dropUp),
+        highlightedIndex: nextIndex,
+      };
+    }
+    case 'SET_INDEX':
+      return {
+        status: action.open ? 'open' : state.status,
+        dropUp: action.dropUp !== undefined ? Boolean(action.dropUp) : state.dropUp,
+        highlightedIndex: action.index,
+      };
+    default:
+      return state;
+  }
+}
 
 /** Custom accessible STOW Olive & Cream combobox dropdown replacing native OS <select> menus. */
 export const Select = forwardRef(function Select(
@@ -33,14 +76,17 @@ export const Select = forwardRef(function Select(
   const typeAheadRef = useRef('');
   const typeTimerRef = useRef(0);
 
-  const [open, setOpen] = useState(false);
-  const [dropUp, setDropUp] = useState(false);
+  const [menuState, dispatch] = useReducer(selectReducer, {
+    status: 'closed',
+    dropUp: false,
+    highlightedIndex: 0,
+  });
+  const open = menuState.status === 'open';
+  const dropUp = menuState.dropUp;
+  const highlightedIndex = menuState.highlightedIndex;
 
   const selectedIndex = options.findIndex((opt) => opt.value === value);
   const selectedOption = selectedIndex >= 0 ? options[selectedIndex] : null;
-  const [highlightedIndex, setHighlightedIndex] = useState(
-    selectedIndex >= 0 ? selectedIndex : 0
-  );
 
   const assignTriggerRef = (node) => {
     triggerRef.current = node;
@@ -52,23 +98,17 @@ export const Select = forwardRef(function Select(
   };
 
   useEffect(() => {
-    if (open) {
-      setHighlightedIndex(selectedIndex >= 0 ? selectedIndex : 0);
-    }
-  }, [open, selectedIndex]);
-
-  useEffect(() => {
     if (!open) return undefined;
 
     const handlePointerDown = (event) => {
       if (containerRef.current && !containerRef.current.contains(event.target)) {
-        setOpen(false);
+        dispatch({ type: 'CLOSE' });
       }
     };
 
     const handleFocusIn = (event) => {
       if (containerRef.current && !containerRef.current.contains(event.target)) {
-        setOpen(false);
+        dispatch({ type: 'CLOSE' });
       }
     };
 
@@ -82,33 +122,25 @@ export const Select = forwardRef(function Select(
 
   useEffect(() => () => window.clearTimeout(typeTimerRef.current), []);
 
-  const resolvePlacement = () => {
-    if (placement === 'top') {
-      setDropUp(true);
-      return;
-    }
-    if (placement === 'bottom') {
-      setDropUp(false);
-      return;
-    }
+  const computeDropUp = () => {
+    if (placement === 'top') return true;
+    if (placement === 'bottom') return false;
     const rect = triggerRef.current?.getBoundingClientRect();
     if (rect && typeof window !== 'undefined') {
       const spaceBelow = window.innerHeight - rect.bottom;
-      setDropUp(spaceBelow < 220 && rect.top > spaceBelow);
-    } else {
-      setDropUp(false);
+      return spaceBelow < 220 && rect.top > spaceBelow;
     }
+    return false;
   };
 
   const openMenu = () => {
     if (disabled || options.length === 0) return;
-    resolvePlacement();
-    setOpen(true);
+    dispatch({ type: 'OPEN', selectedIndex, dropUp: computeDropUp() });
   };
 
   const toggleMenu = () => {
     if (open) {
-      setOpen(false);
+      dispatch({ type: 'CLOSE' });
     } else {
       openMenu();
     }
@@ -117,13 +149,8 @@ export const Select = forwardRef(function Select(
   const commitSelection = (option) => {
     if (!option || option.disabled) return;
     onChange?.({ target: { value: option.value, name } });
-    setOpen(false);
+    dispatch({ type: 'CLOSE' });
     triggerRef.current?.focus();
-  };
-
-  const moveHighlight = (delta) => {
-    if (options.length === 0) return;
-    setHighlightedIndex((prev) => (prev + delta + options.length) % options.length);
   };
 
   const handleKeyDown = (event) => {
@@ -135,7 +162,7 @@ export const Select = forwardRef(function Select(
         if (!open) {
           openMenu();
         } else {
-          moveHighlight(1);
+          dispatch({ type: 'MOVE', delta: 1, count: options.length, selectedIndex });
         }
         return;
       case 'ArrowUp':
@@ -143,19 +170,19 @@ export const Select = forwardRef(function Select(
         if (!open) {
           openMenu();
         } else {
-          moveHighlight(-1);
+          dispatch({ type: 'MOVE', delta: -1, count: options.length, selectedIndex });
         }
         return;
       case 'Home':
         if (open) {
           event.preventDefault();
-          setHighlightedIndex(0);
+          dispatch({ type: 'SET_INDEX', index: 0 });
         }
         return;
       case 'End':
         if (open) {
           event.preventDefault();
-          setHighlightedIndex(Math.max(0, options.length - 1));
+          dispatch({ type: 'SET_INDEX', index: Math.max(0, options.length - 1) });
         }
         return;
       case 'Enter':
@@ -172,12 +199,12 @@ export const Select = forwardRef(function Select(
           event.preventDefault();
           event.stopPropagation();
           event.nativeEvent?.stopImmediatePropagation?.();
-          setOpen(false);
+          dispatch({ type: 'CLOSE' });
           triggerRef.current?.focus();
         }
         return;
       case 'Tab':
-        if (open) setOpen(false);
+        if (open) dispatch({ type: 'CLOSE' });
         return;
       default:
         break;
@@ -195,8 +222,12 @@ export const Select = forwardRef(function Select(
         String(opt.label || '').toLowerCase().startsWith(query)
       );
       if (matchIndex >= 0) {
-        if (!open) openMenu();
-        setHighlightedIndex(matchIndex);
+        dispatch({
+          type: 'SET_INDEX',
+          open: true,
+          dropUp: open ? dropUp : computeDropUp(),
+          index: matchIndex,
+        });
       }
     }
   };
@@ -274,7 +305,7 @@ export const Select = forwardRef(function Select(
                 role="option"
                 aria-selected={isSelected}
                 data-value={opt.value}
-                onMouseEnter={() => setHighlightedIndex(idx)}
+                onMouseEnter={() => dispatch({ type: 'SET_INDEX', index: idx })}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => commitSelection(opt)}
                 className={cn(

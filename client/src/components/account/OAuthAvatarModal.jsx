@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Upload, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useReducer, useRef } from 'react';
 import { toast } from 'sonner';
 import { AUTH_ME_QUERY_KEY, useAuth } from '../../context/AuthContext.jsx';
 import { chooseOAuthAvatar, uploadAvatarFile, validateAvatarFile } from '../../lib/avatarImage.js';
@@ -17,6 +17,29 @@ function extractErrorMessage(err, fallback) {
   );
 }
 
+export function createInitialOAuthAvatarState() {
+  return { phase: 'idle', errorMsg: '' };
+}
+
+export function oauthAvatarReducer(state, action) {
+  const isBusy =
+    state.phase === 'saving_provider' ||
+    state.phase === 'uploading' ||
+    state.phase === 'skipping';
+
+  switch (action.type) {
+    case 'START':
+      if (isBusy) return state;
+      return { phase: action.phase, errorMsg: '' };
+    case 'SUCCESS':
+      return { phase: 'idle', errorMsg: '' };
+    case 'ERROR':
+      return { phase: 'error', errorMsg: action.errorMsg || '' };
+    default:
+      return state;
+  }
+}
+
 /** Prompts Google/GitHub sign-in users to keep their provider photo or upload a custom avatar. */
 export function OAuthAvatarModal() {
   const auth = useAuth();
@@ -25,8 +48,13 @@ export function OAuthAvatarModal() {
   const fileInputRef = useRef(null);
   const dialogRef = useRef(null);
 
-  const [busy, setBusy] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
+  const [state, dispatch] = useReducer(
+    oauthAvatarReducer,
+    undefined,
+    createInitialOAuthAvatarState
+  );
+  const { phase, errorMsg } = state;
+  const busy = phase === 'saving_provider' || phase === 'uploading' || phase === 'skipping';
 
   const user = auth.user;
   const isOpen = Boolean(auth.isAuthenticated && user?.needsAvatarChoice && user?.oauthAvatarUrl);
@@ -45,30 +73,32 @@ export function OAuthAvatarModal() {
 
   const handleUseProvider = async () => {
     if (busy) return;
-    setErrorMsg('');
-    setBusy(true);
+    dispatch({ type: 'START', phase: 'saving_provider' });
     try {
       const updated = await chooseOAuthAvatar('provider');
       await syncUpdatedUser(updated);
+      dispatch({ type: 'SUCCESS' });
       toast.success(`${providerLabel} profile photo saved.`);
     } catch (err) {
-      setErrorMsg(extractErrorMessage(err, `Could not save ${providerLabel} photo.`));
-    } finally {
-      setBusy(false);
+      dispatch({
+        type: 'ERROR',
+        errorMsg: extractErrorMessage(err, `Could not save ${providerLabel} photo.`),
+      });
     }
   };
 
   const handleSkip = async () => {
     if (busy) return;
-    setErrorMsg('');
-    setBusy(true);
+    dispatch({ type: 'START', phase: 'skipping' });
     try {
       const updated = await chooseOAuthAvatar('skip');
       await syncUpdatedUser(updated);
+      dispatch({ type: 'SUCCESS' });
     } catch (err) {
-      setErrorMsg(extractErrorMessage(err, 'Could not dismiss photo prompt.'));
-    } finally {
-      setBusy(false);
+      dispatch({
+        type: 'ERROR',
+        errorMsg: extractErrorMessage(err, 'Could not dismiss photo prompt.'),
+      });
     }
   };
 
@@ -79,20 +109,21 @@ export function OAuthAvatarModal() {
 
     const check = validateAvatarFile(file);
     if (!check.ok) {
-      setErrorMsg(check.error);
+      dispatch({ type: 'ERROR', errorMsg: check.error });
       return;
     }
 
-    setErrorMsg('');
-    setBusy(true);
+    dispatch({ type: 'START', phase: 'uploading' });
     try {
       const updated = await uploadAvatarFile(file);
       await syncUpdatedUser(updated);
+      dispatch({ type: 'SUCCESS' });
       toast.success('Custom profile photo uploaded.');
     } catch (err) {
-      setErrorMsg(extractErrorMessage(err, 'Failed to upload profile photo.'));
-    } finally {
-      setBusy(false);
+      dispatch({
+        type: 'ERROR',
+        errorMsg: extractErrorMessage(err, 'Failed to upload profile photo.'),
+      });
     }
   };
 
@@ -199,7 +230,7 @@ export function OAuthAvatarModal() {
             disabled={busy}
             onClick={handleUseProvider}
           >
-            Use {providerLabel} photo
+            {phase === 'saving_provider' ? 'Saving photo...' : `Use ${providerLabel} photo`}
           </Button>
 
           <label
@@ -207,7 +238,7 @@ export function OAuthAvatarModal() {
             className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-md)] border border-border bg-bg px-4 text-sm font-medium text-ink transition-colors hover:border-primary hover:bg-surface-muted focus-within:outline-2 focus-within:outline-primary"
           >
             <Upload className="h-4 w-4 text-primary" aria-hidden="true" />
-            <span>{busy ? 'Uploading...' : 'Upload another photo'}</span>
+            <span>{phase === 'uploading' ? 'Uploading...' : 'Upload another photo'}</span>
             <input
               ref={fileInputRef}
               id={fileInputId}

@@ -1,9 +1,10 @@
 import { X } from 'lucide-react';
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useReducer, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext.jsx';
 import Shuffle from '../ui/Shuffle.jsx';
 import { DEPOT_CONTAINERS, FOOTER_NAV_LINKS } from './depotData.js';
+import { createInitialDepotState, depotStateReducer } from './depotStateMachine.js';
 import { mountDepotScene } from './depotThreeScene.js';
 import './DepotFooter.css';
 
@@ -37,13 +38,11 @@ export function SiteFooter() {
   const authCtx = useContext(AuthContext);
   const user = authCtx?.user ?? null;
 
-  const [webglReady, setWebglReady] = useState(false);
-  const [contextLost, setContextLost] = useState(false);
-  const [selectedId, setSelectedId] = useState(null);
-  const [openId, setOpenId] = useState(null);
-  const [cardVisible, setCardVisible] = useState(false);
-  const [cardBox, setCardBox] = useState(null);
-  const [pillHidden, setPillHidden] = useState(false);
+  const [state, dispatch] = useReducer(depotStateReducer, undefined, createInitialDepotState);
+  const { renderer, cardPhase, selectedId, openId, cardBox, pillHidden } = state;
+  const webglReady = renderer === 'webgl';
+  const contextLost = renderer === 'fallback';
+  const cardVisible = cardPhase === 'open';
 
   const openContainer = resolveContainerView(
     DEPOT_CONTAINERS.find((item) => item.id === openId) || null,
@@ -52,14 +51,10 @@ export function SiteFooter() {
   const shouldRenderCard = Boolean(openContainer && (!webglReady || cardBox));
 
   const handleClose = useCallback(() => {
-    setCardVisible(false);
-    setPillHidden(false);
-    setSelectedId(null);
+    const hasScene = Boolean(sceneCtrlRef.current);
+    dispatch({ type: 'CLOSE_START', hasScene });
     if (sceneCtrlRef.current) {
       sceneCtrlRef.current.closeActive();
-    } else {
-      setOpenId(null);
-      setCardBox(null);
     }
   }, []);
 
@@ -70,23 +65,12 @@ export function SiteFooter() {
           handleClose();
           return;
         }
-        setSelectedId(id);
-        setCardVisible(false);
+        dispatch({ type: 'SELECT_START', id });
         sceneCtrlRef.current.selectContainer(id);
         return;
       }
 
-      if (openId === id) {
-        setSelectedId(null);
-        setOpenId(null);
-        setCardVisible(false);
-        setCardBox(null);
-      } else {
-        setSelectedId(id);
-        setOpenId(id);
-        setCardBox(null);
-        setCardVisible(true);
-      }
+      dispatch({ type: 'SELECT_FALLBACK', id });
     },
     [selectedId, openId, handleClose]
   );
@@ -112,41 +96,24 @@ export function SiteFooter() {
         wordEl: wordRef.current,
         getReducedMotion,
         onSelectStart: (id) => {
-          if (active) setSelectedId(id);
+          if (active) dispatch({ type: 'SELECT_START', id });
         },
         onCardLayout: (box) => {
-          if (!active) return;
-          if (!box) {
-            setCardVisible(false);
-            setCardBox(null);
-          } else {
-            setCardBox(box);
-            setCardVisible(true);
-          }
+          if (active) dispatch({ type: 'CARD_LAYOUT', box });
         },
         onSelectComplete: (id) => {
-          if (active) {
-            setSelectedId(id);
-            setOpenId(id);
-          }
+          if (active) dispatch({ type: 'SELECT_COMPLETE', id });
         },
         onCloseComplete: () => {
-          if (active) {
-            setSelectedId(null);
-            setOpenId(null);
-            setCardBox(null);
-            setCardVisible(false);
-          }
+          if (active) dispatch({ type: 'CLOSE_COMPLETE' });
         },
         onPillHiddenChange: (hidden) => {
-          if (active) setPillHidden(hidden);
+          if (active) dispatch({ type: 'SET_PILL_HIDDEN', hidden });
         },
         onContextLost: () => {
           if (!active) return;
           sceneCtrlRef.current = null;
-          setWebglReady(false);
-          setContextLost(true);
-          setCardBox(null);
+          dispatch({ type: 'WEBGL_CONTEXT_LOST' });
         },
       });
 
@@ -157,7 +124,9 @@ export function SiteFooter() {
       if (mounted) {
         ctrl = mounted;
         sceneCtrlRef.current = mounted;
-        setWebglReady(true);
+        dispatch({ type: 'WEBGL_READY' });
+      } else {
+        dispatch({ type: 'WEBGL_UNAVAILABLE' });
       }
     };
 

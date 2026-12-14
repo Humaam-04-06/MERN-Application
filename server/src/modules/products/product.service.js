@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { AppError } from '../../middleware/errorHandler.js';
 import { Category } from '../../models/Category.js';
 import { Order } from '../../models/Order.js';
@@ -5,6 +6,60 @@ import { Product } from '../../models/Product.js';
 import { buildProductFilter } from './product.query.js';
 
 export function createProductService({ imageStorage, logger }) {
+  async function getPurchaseStatsByProductIds(productIds) {
+    const statsMap = new Map();
+    if (!Array.isArray(productIds) || productIds.length === 0) {
+      return statsMap;
+    }
+
+    const rows = await Order.aggregate([
+      {
+        $match: {
+          status: { $ne: 'Cancelled' },
+          'items.product': { $in: productIds },
+        },
+      },
+      { $unwind: '$items' },
+      {
+        $match: {
+          'items.product': { $in: productIds },
+        },
+      },
+      {
+        $group: {
+          _id: '$items.product',
+          buyers: { $addToSet: '$user' },
+          unitsSold: { $sum: '$items.quantity' },
+        },
+      },
+      {
+        $project: {
+          _id: 1,
+          purchaseCount: { $size: '$buyers' },
+          unitsSold: 1,
+        },
+      },
+    ]);
+
+    for (const row of rows) {
+      statsMap.set(String(row._id), {
+        purchaseCount: Number(row.purchaseCount) || 0,
+        unitsSold: Number(row.unitsSold) || 0,
+      });
+    }
+
+    return statsMap;
+  }
+
+  function withPurchaseStats(productObj, statsMap) {
+    const stats = statsMap.get(String(productObj._id));
+    return {
+      ...productObj,
+      purchaseCount: stats ? stats.purchaseCount : 0,
+      unitsSold: stats ? stats.unitsSold : 0,
+    };
+  }
+
   async function safeDeleteImage(publicId) {
     if (!publicId) return;
     try {
@@ -22,7 +77,53 @@ export function createProductService({ imageStorage, logger }) {
     const skip = (query.page - 1) * query.pageSize;
     const sortDir = query.sortOrder === 'asc' ? 1 : -1;
 
-    const [data, totalItems] = await Promise.all([
+    if (query.sortBy === 'popular') {
+      const candidates = await Product.find(filter)
+        .select('_id createdAt')
+        .lean();
+      const totalItems = candidates.length;
+      const statsMap = await getPurchaseStatsByProductIds(candidates.map((c) => c._id));
+
+      candidates.sort((a, b) => {
+        const sa = statsMap.get(String(a._id)) || { purchaseCount: 0, unitsSold: 0 };
+        const sb = statsMap.get(String(b._id)) || { purchaseCount: 0, unitsSold: 0 };
+        if (sa.purchaseCount !== sb.purchaseCount) {
+          return (sa.purchaseCount - sb.purchaseCount) * sortDir;
+        }
+        if (sa.unitsSold !== sb.unitsSold) {
+          return (sa.unitsSold - sb.unitsSold) * sortDir;
+        }
+        return (
+          (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * sortDir
+        );
+      });
+
+      const pageIds = candidates.slice(skip, skip + query.pageSize).map((c) => c._id);
+      const rawDocs =
+        pageIds.length > 0
+          ? await Product.find({ _id: mongoose.trusted({ $in: pageIds }) })
+              .select('-imagePublicId -__v')
+              .populate('category', 'name slug')
+              .lean()
+          : [];
+      const docById = new Map(rawDocs.map((doc) => [String(doc._id), doc]));
+      const data = pageIds
+        .map((id) => docById.get(String(id)))
+        .filter(Boolean)
+        .map((doc) => withPurchaseStats(doc, statsMap));
+
+      return {
+        data,
+        pagination: {
+          page: query.page,
+          pageSize: query.pageSize,
+          totalItems,
+          totalPages: Math.max(1, Math.ceil(totalItems / query.pageSize)),
+        },
+      };
+    }
+
+    const [rawDocs, totalItems] = await Promise.all([
       Product.find(filter)
         .select('-imagePublicId -__v')
         .populate('category', 'name slug')
@@ -32,6 +133,9 @@ export function createProductService({ imageStorage, logger }) {
         .lean(),
       Product.countDocuments(filter),
     ]);
+
+    const statsMap = await getPurchaseStatsByProductIds(rawDocs.map((d) => d._id));
+    const data = rawDocs.map((doc) => withPurchaseStats(doc, statsMap));
 
     return {
       data,
@@ -49,7 +153,8 @@ export function createProductService({ imageStorage, logger }) {
     if (!product || (!product.isActive && !isAdmin)) {
       throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Product not found');
     }
-    return product.toJSON();
+    const statsMap = await getPurchaseStatsByProductIds([product._id]);
+    return withPurchaseStats(product.toJSON(), statsMap);
   }
 
   async function createProduct(data, validatedImage) {

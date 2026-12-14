@@ -250,6 +250,8 @@ export function AdminOrdersPage() {
         queryClient.invalidateQueries({ queryKey: ['order-detail'] }),
         queryClient.invalidateQueries({ queryKey: ['admin-products'] }),
         queryClient.invalidateQueries({ queryKey: ['products'] }),
+        queryClient.invalidateQueries({ queryKey: ['landing-products'] }),
+        queryClient.invalidateQueries({ queryKey: ['product-detail'] }),
       ]);
 
       const orderNum = statusOrder.orderNumber;

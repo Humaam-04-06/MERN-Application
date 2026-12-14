@@ -6,11 +6,12 @@ import { Link } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext.jsx';
 import { useFocusPreservingSelection } from '../../hooks/useFocusPreservingSelection.js';
 import { api } from '../../lib/api.js';
-import { formatPrice } from '../../lib/formatters.js';
+import { formatPrice, formatPurchaseCount } from '../../lib/formatters.js';
 import { Button } from '../ui/Button.jsx';
 import { ProductTiltedCard } from '../ui/ProductTiltedCard.jsx';
 
 const MAX_SPOTLIGHT_CATEGORIES = 6;
+const MAX_SPOTLIGHT_PRODUCTS = 3;
 
 function SpotlightSkeleton() {
   return (
@@ -55,8 +56,8 @@ export function CatalogSpotlightSection() {
     queryFn: async () => {
       const params = {
         page: 1,
-        pageSize: 4,
-        sortBy: 'createdAt',
+        pageSize: MAX_SPOTLIGHT_PRODUCTS,
+        sortBy: 'popular',
         sortOrder: 'desc',
         ...(activeCategory ? { category: activeCategory } : {}),
       };
@@ -67,7 +68,10 @@ export function CatalogSpotlightSection() {
     staleTime: 30_000,
   });
 
-  const products = Array.isArray(productsData) ? productsData : [];
+  const products = (Array.isArray(productsData) ? productsData : []).slice(
+    0,
+    MAX_SPOTLIGHT_PRODUCTS
+  );
   const hasAsymmetricLead = products.length >= 3;
   const catalogTarget = activeCategory
     ? `/products?category=${encodeURIComponent(activeCategory)}`
@@ -85,7 +89,8 @@ export function CatalogSpotlightSection() {
               In the stockroom now
             </h2>
             <p className="max-w-sm text-base text-ink-muted">
-              Live items pulled from your catalog. Pick a category or open any item to inspect stock and price.
+              Top 3 most-purchased stockroom items from live orders. Filter by category or inspect
+              stock and buyer activity.
             </p>
 
             {isCategoriesError ? (
@@ -208,7 +213,9 @@ export function CatalogSpotlightSection() {
                     <div className="flex flex-1 flex-col justify-between gap-4 px-1 py-1">
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
-                          <span>View item</span>
+                          <span className="tabular-nums">
+                            {formatPurchaseCount(product.purchaseCount)}
+                          </span>
                           <HugeiconsIcon
                             icon={ArrowUpRight01Icon}
                             size={16}

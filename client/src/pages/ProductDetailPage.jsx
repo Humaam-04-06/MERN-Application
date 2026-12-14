@@ -12,7 +12,7 @@ import { Button } from '../components/ui/Button.jsx';
 import { ProductTiltedCard } from '../components/ui/ProductTiltedCard.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { api } from '../lib/api.js';
-import { formatPrice } from '../lib/formatters.js';
+import { formatPrice, formatPurchaseCount } from '../lib/formatters.js';
 import { notifyAddToCartResult } from '../lib/sweetAlert.js';
 
 const OBJECT_ID_PATTERN = /^[a-fA-F0-9]{24}$/;
@@ -201,9 +201,14 @@ export function ProductDetailPage() {
 
             <h1 className="font-display text-3xl text-ink sm:text-4xl">{product.name}</h1>
 
-            <p className="text-2xl font-semibold text-primary tabular-nums">
-              {formatPrice(product.price)}
-            </p>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="text-2xl font-semibold text-primary tabular-nums">
+                {formatPrice(product.price)}
+              </p>
+              <span className="rounded-full border border-border bg-surface-muted px-3 py-1 text-xs font-medium text-ink-muted tabular-nums">
+                {formatPurchaseCount(product.purchaseCount)}
+              </span>
+            </div>
 
             {product.description && (
               <p className="pt-2 text-sm leading-relaxed text-ink-muted sm:text-base">

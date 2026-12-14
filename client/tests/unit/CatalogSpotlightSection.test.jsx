@@ -21,6 +21,7 @@ const PRODUCTS = [
     category: CATEGORIES[0],
     imageUrl: 'https://res.cloudinary.com/demo/image/upload/cedar-crate.jpg',
     isActive: true,
+    purchaseCount: 5,
   },
   {
     _id: '65f2b0000000000000000102',
@@ -31,6 +32,7 @@ const PRODUCTS = [
     category: CATEGORIES[1],
     imageUrl: 'javascript:alert(1)',
     isActive: true,
+    purchaseCount: 1,
   },
   {
     _id: '65f2b0000000000000000103',
@@ -41,6 +43,7 @@ const PRODUCTS = [
     category: CATEGORIES[0],
     imageUrl: 'http://insecure.example.com/tag.jpg',
     isActive: true,
+    purchaseCount: 0,
   },
   {
     _id: '65f2b0000000000000000104',
@@ -209,5 +212,42 @@ describe('CatalogSpotlightSection (unit)', () => {
       'src',
       'https://res.cloudinary.com/demo/image/upload/cedar-fixed.jpg'
     );
+  });
+
+  it('caps spotlight at 3 top purchased products, sends sortBy=popular&pageSize=3, and displays live buyer counts', async () => {
+    let capturedQuery = null;
+    server.use(
+      http.get('/api/products', ({ request }) => {
+        const url = new URL(request.url);
+        capturedQuery = {
+          pageSize: url.searchParams.get('pageSize'),
+          sortBy: url.searchParams.get('sortBy'),
+          sortOrder: url.searchParams.get('sortOrder'),
+        };
+        return HttpResponse.json({
+          data: PRODUCTS,
+          pagination: { page: 1, pageSize: 3, totalItems: PRODUCTS.length, totalPages: 2 },
+        });
+      })
+    );
+
+    renderSpotlight();
+
+    expect(await screen.findByText('Cedar Crate')).toBeInTheDocument();
+    expect(capturedQuery).toEqual({
+      pageSize: '3',
+      sortBy: 'popular',
+      sortOrder: 'desc',
+    });
+
+    // Shows max 3 cards even when API returns 4 items
+    expect(screen.getByText('Kraft Tape Roll')).toBeInTheDocument();
+    expect(screen.getByText('Brass Label Clips')).toBeInTheDocument();
+    expect(screen.queryByText('Twine Spool')).not.toBeInTheDocument();
+
+    // Renders dynamic customer purchase stats cleanly
+    expect(screen.getByText('5 people purchased')).toBeInTheDocument();
+    expect(screen.getByText('1 person purchased')).toBeInTheDocument();
+    expect(screen.getByText('0 purchased')).toBeInTheDocument();
   });
 });

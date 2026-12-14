@@ -30,6 +30,7 @@ const PRODUCTS = [
     category: CATEGORIES[0],
     imageUrl: 'https://res.cloudinary.com/demo/image/upload/cedar-crate.jpg',
     isActive: true,
+    purchaseCount: 4,
   },
   {
     _id: PROD_TAPE_ID,
@@ -40,6 +41,7 @@ const PRODUCTS = [
     category: CATEGORIES[1],
     imageUrl: 'javascript:alert(1)',
     isActive: true,
+    purchaseCount: 1,
   },
 ];
 
@@ -179,6 +181,7 @@ describe('Phase P2 Product Catalog & Detail Pages (unit)', () => {
     fireEvent.click(specToggle);
     expect(specToggle).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('$48.50')).toBeInTheDocument();
+    expect(screen.getByText('4 people purchased')).toBeInTheDocument();
     expect(screen.getByText(/10 in stock/i)).toBeInTheDocument();
 
     // Increment quantity to 3 and add to cart
@@ -236,6 +239,35 @@ describe('Phase P2 Product Catalog & Detail Pages (unit)', () => {
 
     await waitFor(() => {
       expect(requestedCategories[requestedCategories.length - 1]).toBe(CAT_STORAGE_ID);
+    });
+  });
+
+  it('supports sorting /products by Most purchased and displays customer buyer counts on cards', async () => {
+    let lastSort = null;
+    server.use(
+      http.get('/api/products', ({ request }) => {
+        const url = new URL(request.url);
+        lastSort = {
+          sortBy: url.searchParams.get('sortBy'),
+          sortOrder: url.searchParams.get('sortOrder'),
+        };
+        return HttpResponse.json({
+          data: PRODUCTS,
+          pagination: { page: 1, pageSize: 12, totalItems: PRODUCTS.length, totalPages: 1 },
+        });
+      })
+    );
+
+    renderCatalog('/products');
+    expect(await screen.findByText('Cedar Storage Crate')).toBeInTheDocument();
+    expect(screen.getByText('4 people purchased')).toBeInTheDocument();
+    expect(screen.getByText('1 person purchased')).toBeInTheDocument();
+
+    const sortSelect = screen.getByLabelText(/sort products/i);
+    fireEvent.change(sortSelect, { target: { value: 'popular:desc' } });
+
+    await waitFor(() => {
+      expect(lastSort).toEqual({ sortBy: 'popular', sortOrder: 'desc' });
     });
   });
 });

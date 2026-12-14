@@ -28,7 +28,7 @@ export const productListQuerySchema = z
         (v) => (v === undefined ? undefined : v === true || v === 'true'),
         z.boolean().optional()
       ),
-    sortBy: z.enum(['createdAt', 'price', 'name', 'stock']).default('createdAt'),
+    sortBy: z.enum(['createdAt', 'price', 'name', 'stock', 'popular']).default('createdAt'),
     sortOrder: z.enum(['asc', 'desc']).default('desc'),
   })
   .refine(

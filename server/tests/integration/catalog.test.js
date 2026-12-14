@@ -380,4 +380,119 @@ describe('Phase 5 Categories, Products & Secure Image Upload (integration)', () 
       .expect(409);
     expect(delInUse.body.error.code).toBe('PRODUCT_IN_USE');
   });
+
+  it('computes dynamic distinct buyer counts on products (excluding Cancelled orders) and ranks GET /api/products?sortBy=popular', async () => {
+    const admin = await loginAs(app, 'admin@example.com', 'StrongPassword1');
+    const buyerOne = await User.create({
+      name: 'Buyer One',
+      email: 'buyer1@example.com',
+      passwordHash: await hashPassword('CustomerPass123!'),
+      role: 'user',
+      isVerified: true,
+    });
+    const buyerTwo = await User.create({
+      name: 'Buyer Two',
+      email: 'buyer2@example.com',
+      passwordHash: await hashPassword('CustomerPass123!'),
+      role: 'user',
+      isVerified: true,
+    });
+
+    const catRes = await request(app)
+      .post('/api/categories')
+      .set('Cookie', admin.cookies)
+      .set('X-CSRF-Token', admin.csrfToken)
+      .send({ name: 'Shipping Crates', description: 'Heavy duty boxes' })
+      .expect(201);
+    const catId = catRes.body.category._id;
+
+    const createItem = async (name, price) =>
+      Product.create({
+        name,
+        description: `${name} description`,
+        price,
+        stock: 25,
+        category: catId,
+      });
+
+    const pZero = await createItem('Zero Sales Item', 10);
+    const pOneBuyerRepeat = await createItem('Repeat Single Buyer Item', 20);
+    const pTwoBuyers = await createItem('Two Buyers Item', 30);
+    const pCancelledOnly = await createItem('Cancelled Only Item', 40);
+
+    const shippingAddress = {
+      fullName: 'Buyer Test',
+      phone: '5550199',
+      street: '99 Depot Way',
+      city: 'Austin',
+      postalCode: '78701',
+      country: 'US',
+    };
+
+    // Buyer 1 places 2 separate non-cancelled orders for Repeat Single Buyer Item (still 1 unique buyer, 5 units)
+    await Order.create({
+      user: buyerOne._id,
+      status: 'Delivered',
+      items: [{ product: pOneBuyerRepeat._id, name: pOneBuyerRepeat.name, quantity: 2, unitPrice: 20 }],
+      totalAmount: 40,
+      shippingAddress,
+    });
+    await Order.create({
+      user: buyerOne._id,
+      status: 'Processing',
+      items: [{ product: pOneBuyerRepeat._id, name: pOneBuyerRepeat.name, quantity: 3, unitPrice: 20 }],
+      totalAmount: 60,
+      shippingAddress,
+    });
+
+    // Buyer 1 & Buyer 2 both buy Two Buyers Item (2 unique buyers, 3 units)
+    await Order.create({
+      user: buyerOne._id,
+      status: 'Pending',
+      items: [{ product: pTwoBuyers._id, name: pTwoBuyers.name, quantity: 1, unitPrice: 30 }],
+      totalAmount: 30,
+      shippingAddress,
+    });
+    await Order.create({
+      user: buyerTwo._id,
+      status: 'Shipped',
+      items: [{ product: pTwoBuyers._id, name: pTwoBuyers.name, quantity: 2, unitPrice: 30 }],
+      totalAmount: 60,
+      shippingAddress,
+    });
+
+    // Cancelled order must be excluded from stats
+    await Order.create({
+      user: buyerTwo._id,
+      status: 'Cancelled',
+      items: [{ product: pCancelledOnly._id, name: pCancelledOnly.name, quantity: 9, unitPrice: 40 }],
+      totalAmount: 360,
+      shippingAddress,
+    });
+
+    const popRes = await request(app)
+      .get('/api/products?sortBy=popular&sortOrder=desc&pageSize=3')
+      .expect(200);
+
+    expect(popRes.body.data).toHaveLength(3);
+    expect(popRes.body.pagination.totalItems).toBe(4);
+    expect(popRes.body.data[0].name).toBe('Two Buyers Item');
+    expect(popRes.body.data[0].purchaseCount).toBe(2);
+    expect(popRes.body.data[0].unitsSold).toBe(3);
+
+    expect(popRes.body.data[1].name).toBe('Repeat Single Buyer Item');
+    expect(popRes.body.data[1].purchaseCount).toBe(1);
+    expect(popRes.body.data[1].unitsSold).toBe(5);
+
+    const detailRes = await request(app).get(`/api/products/${pTwoBuyers._id}`).expect(200);
+    expect(detailRes.body.product.purchaseCount).toBe(2);
+    expect(detailRes.body.product.unitsSold).toBe(3);
+
+    const cancelledDetail = await request(app).get(`/api/products/${pCancelledOnly._id}`).expect(200);
+    expect(cancelledDetail.body.product.purchaseCount).toBe(0);
+    expect(cancelledDetail.body.product.unitsSold).toBe(0);
+
+    const zeroDetail = await request(app).get(`/api/products/${pZero._id}`).expect(200);
+    expect(zeroDetail.body.product.purchaseCount).toBe(0);
+  });
 });

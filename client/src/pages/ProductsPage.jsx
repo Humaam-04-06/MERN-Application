@@ -14,7 +14,7 @@ import { Button } from '../components/ui/Button.jsx';
 import { ProductTiltedCard } from '../components/ui/ProductTiltedCard.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { api } from '../lib/api.js';
-import { formatPrice } from '../lib/formatters.js';
+import { formatPrice, formatPurchaseCount } from '../lib/formatters.js';
 import { confirmDialog, notifyAddToCartResult } from '../lib/sweetAlert.js';
 
 const OBJECT_ID_PATTERN = /^[a-fA-F0-9]{24}$/;
@@ -22,6 +22,7 @@ const PAGE_SIZE = 12;
 
 const SORT_OPTIONS = [
   { value: 'createdAt:desc', label: 'Newest arrivals' },
+  { value: 'popular:desc', label: 'Most purchased' },
   { value: 'price:asc', label: 'Price: Low to high' },
   { value: 'price:desc', label: 'Price: High to low' },
   { value: 'name:asc', label: 'Name: A to Z' },
@@ -436,10 +437,15 @@ export function ProductsPage() {
                       )}
                     </div>
 
-                    <div className="mt-4 flex items-baseline justify-between border-t border-border pt-3 tabular-nums">
-                      <span className="text-xl font-semibold text-ink">
-                        {formatPrice(product.price)}
-                      </span>
+                    <div className="mt-4 flex items-baseline justify-between gap-2 border-t border-border pt-3 tabular-nums">
+                      <div>
+                        <span className="text-xl font-semibold text-ink">
+                          {formatPrice(product.price)}
+                        </span>
+                        <p className="mt-0.5 text-xs text-ink-muted">
+                          {formatPurchaseCount(product.purchaseCount)}
+                        </p>
+                      </div>
                       <span className="inline-flex items-center gap-1 text-xs font-medium text-primary group-hover:underline">
                         Details
                         <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} strokeWidth={1.8} />

@@ -423,7 +423,7 @@ const CardNav = ({
 
   const ctaButton = (target, wide) => (
     <Button
-      variant={theme === 'dark' ? 'accent' : 'primary'}
+      variant="primary"
       size={wide ? 'md' : 'sm'}
       className={wide ? 'w-full' : undefined}
       href={target.href ? sanitizeNavUrl(target.href) : undefined}

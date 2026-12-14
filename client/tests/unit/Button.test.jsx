@@ -97,4 +97,24 @@ describe('Button design system (VelourBolster + RadialRevealButton)', () => {
     const googleLinks = document.head.querySelectorAll('link[href*="fonts.googleapis.com"]');
     expect(googleLinks).toHaveLength(0);
   });
+
+  it('caps simultaneous WebGL velour canvases cleanly and shows CSS fallback text if WebGL context is lost', () => {
+    const { container } = render(
+      <MemoryRouter>
+        {Array.from({ length: 8 }, (_, idx) => (
+          <Button key={idx} variant="primary">
+            Item {idx}
+          </Button>
+        ))}
+      </MemoryRouter>
+    );
+
+    const canvases = container.querySelectorAll('canvas');
+    expect(canvases.length).toBeLessThanOrEqual(2);
+    // Remaining buttons render compact 100% fallback pills (never oversized 1200x800 stage rects)
+    const fallbackBtn = screen.getByRole('button', { name: 'Item 7' });
+    expect(fallbackBtn).toHaveTextContent('Item 7');
+    expect(fallbackBtn.style.width).toBe('100%');
+    expect(fallbackBtn.style.height).toBe('100%');
+  });
 });

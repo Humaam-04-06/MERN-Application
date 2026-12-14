@@ -200,6 +200,7 @@
         advanced?: Partial<Advanced>
         onClick?: () => void
         style?: CSSProperties
+        forceFallback?: boolean
     }
 
     const DEFAULTS = {
@@ -799,6 +800,7 @@
             advanced,
             onClick,
             style,
+            forceFallback = false,
         } = props
         const pl = { ...DEFAULT_PLACEMENT, ...placement }
         const rs = { ...DEFAULT_RESPONSE, ...response }
@@ -812,7 +814,8 @@
         const wakeRef = useRef<() => void>(() => {})
         const pressRef = useRef<() => void>(() => {})
         const [size, setSize] = useState({ w: REF_W, h: REF_H })
-        const [fallback, setFallback] = useState(false)
+        const [fallback, setFallback] = useState(forceFallback)
+        const showFallback = fallback || forceFallback
 
         // Composition unit: contain the 1200×800 reference in the frame.
         const S = Math.min(size.h, size.w / REF_ASPECT)
@@ -842,8 +845,25 @@
 
         useEffect(() => {
             const root = rootRef.current
+            if (!root) return
+            const ro = new ResizeObserver((entries) => {
+                const r = entries[0].contentRect
+                if (r.width > 0 && r.height > 0) {
+                    setSize((s) => (Math.abs(s.w - r.width) < 0.5 && Math.abs(s.h - r.height) < 0.5 ? s : { w: r.width, h: r.height }))
+                    state.shownDirty = true
+                    // Through the ref: a no-op until the GL path installs wake().
+                    wakeRef.current()
+                }
+            })
+            ro.observe(root)
+
+            if (forceFallback) {
+                setFallback(true)
+                return () => ro.disconnect()
+            }
             const canvas = canvasRef.current
-            if (!root || !canvas) return
+            if (!canvas) return () => ro.disconnect()
+            setFallback(false)
 
             // ---------------------------------------------------------- state
             const state = {
@@ -880,16 +900,6 @@
                 lost: false,
             }
             const pt = { has: false, x: 0, y: 0, dirty: false, down: false, focus: false, bx: 0, by: 0, lastBx: 0, lastBy: 0 }
-            const ro = new ResizeObserver((entries) => {
-                const r = entries[0].contentRect
-                if (r.width > 0 && r.height > 0) {
-                    setSize((s) => (Math.abs(s.w - r.width) < 0.5 && Math.abs(s.h - r.height) < 0.5 ? s : { w: r.width, h: r.height }))
-                    state.shownDirty = true
-                    // Through the ref: a no-op until the GL path installs wake().
-                    wakeRef.current()
-                }
-            })
-            ro.observe(root)
 
             const glOpts: WebGLContextAttributes = {
                 alpha: true,
@@ -1189,16 +1199,34 @@
             }
             document.addEventListener("visibilitychange", onVis)
 
+            const themeObserver =
+                typeof MutationObserver !== "undefined"
+                    ? new MutationObserver(() => {
+                          state.colorKey = ""
+                          wake()
+                      })
+                    : null
+            themeObserver?.observe(document.documentElement, {
+                attributes: true,
+                attributeFilter: ["data-theme", "class"],
+            })
+
             const onLost = (e: Event) => {
                 e.preventDefault()
                 state.lost = true
                 running = false
                 cancelAnimationFrame(raf)
+                setFallback(true)
             }
             const onRestored = () => {
                 state.lost = false
+                setFallback(false)
                 gl = canvas.getContext("webgl2", glOpts)
-                if (!gl) return
+                if (!gl) {
+                    setFallback(true)
+                    return
+                }
+                state.colorKey = ""
                 build()
                 wake()
             }
@@ -1730,6 +1758,7 @@
                 cancelAnimationFrame(raf)
                 ro.disconnect()
                 io.disconnect()
+                themeObserver?.disconnect()
                 mq?.removeEventListener?.("change", onMq)
                 document.removeEventListener("visibilitychange", onVis)
                 document.fonts?.removeEventListener?.("loadingdone", onFontsDone)
@@ -1755,9 +1784,10 @@
                     g.deleteProgram(prog)
                     g.deleteShader(vs)
                     g.deleteShader(fs)
+                    g.getExtension("WEBGL_lose_context")?.loseContext()
                 }
             }
-        }, [])
+        }, [forceFallback])
 
         // ------------------------------------------------------------ stage
         const W = size.w
@@ -1765,6 +1795,78 @@
         const p = pl
         const stageTransform = `translate(${((p.x / 100) * W).toFixed(2)}px, ${((p.y / 100) * H).toFixed(2)}px) perspective(${(PERSPECTIVE * u).toFixed(1)}px) rotateX(${clamp(p.tilt, -89, 89)}deg) rotate(${p.angle}deg)`
         const label = lines.join(" ") || "Button"
+        const press = () => {
+            pressRef.current()
+            onClick?.()
+        }
+        const href = link.trim()
+        const ext = href ? isExternal(href) : false
+
+        if (showFallback) {
+            const rawFontSize = fontSizeRef(font)
+            const fallbackFontSize =
+                rawFontSize !== null && rawFontSize <= 40
+                    ? rawFontSize
+                    : Math.max(13, Math.round((size.h > 0 && size.h < 120 ? size.h : 44) * 0.34))
+            const fallbackStyle: CSSProperties = {
+                position: "relative",
+                width: "100%",
+                height: "100%",
+                borderRadius: "9999px",
+                background: `linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(0,0,0,0.08) 100%), ${fabric}`,
+                color: textColor,
+                fontFamily: font?.fontFamily || SANS,
+                fontSize: `${fallbackFontSize}px`,
+                fontWeight: 700,
+                letterSpacing: "0.015em",
+                lineHeight: 1,
+                border: "1px solid rgba(254, 250, 220, 0.22)",
+                boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 14px -6px rgba(0, 0, 0, 0.45)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: "0 16px",
+                whiteSpace: "nowrap",
+                textDecoration: "none",
+                cursor: "pointer",
+                outlineOffset: 4,
+                WebkitTapHighlightColor: "transparent",
+                pointerEvents: "auto",
+            }
+            return (
+                <div
+                    ref={rootRef}
+                    style={{
+                        position: "relative",
+                        width: "100%",
+                        height: "100%",
+                        overflow: "hidden",
+                        background,
+                        touchAction: "pan-y",
+                        ...style,
+                    }}
+                >
+                    {href ? (
+                        <a
+                            data-vb-hit=""
+                            href={href}
+                            target={ext ? "_blank" : undefined}
+                            rel={ext ? "noopener noreferrer" : undefined}
+                            aria-label={label}
+                            onClick={press}
+                            style={fallbackStyle}
+                        >
+                            {label}
+                        </a>
+                    ) : (
+                        <button data-vb-hit="" type="button" aria-label={label} onClick={press} style={fallbackStyle}>
+                            {label}
+                        </button>
+                    )}
+                </div>
+            )
+        }
+
         const hitStyle: CSSProperties = {
             position: "absolute",
             left: m,
@@ -1780,25 +1882,7 @@
             outlineOffset: 4,
             WebkitTapHighlightColor: "transparent",
             display: "block",
-            // Fallback when WebGL2 is unavailable: a flat velour-coloured pill.
-            ...(fallback
-                ? {
-                    background: fabric,
-                    color: textColor,
-                    font: fontCss(font, fontSizeRef(font) !== null ? fontSizeRef(font)! * u : bh * TEXT_SIZE),
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    textDecoration: "none",
-                }
-                : null),
         }
-        const press = () => {
-            pressRef.current()
-            onClick?.()
-        }
-        const href = link.trim()
-        const ext = href ? isExternal(href) : false
 
         return (
             <div
@@ -1830,7 +1914,7 @@
                 >
                     <canvas
                         ref={canvasRef}
-                        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: fallback ? "none" : "block" }}
+                        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }}
                     />
                     {href ? (
                         <a
@@ -1841,13 +1925,9 @@
                             aria-label={label}
                             onClick={press}
                             style={{ ...hitStyle, pointerEvents: "auto" }}
-                        >
-                            {fallback ? label : null}
-                        </a>
+                        />
                     ) : (
-                        <button data-vb-hit="" type="button" aria-label={label} onClick={press} style={{ ...hitStyle, pointerEvents: "auto" }}>
-                            {fallback ? label : null}
-                        </button>
+                        <button data-vb-hit="" type="button" aria-label={label} onClick={press} style={{ ...hitStyle, pointerEvents: "auto" }} />
                     )}
                 </div>
             </div>

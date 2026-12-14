@@ -1,9 +1,15 @@
-import { Children, isValidElement, useCallback, useEffect, useRef } from 'react';
+import { Children, isValidElement, useCallback, useEffect, useRef, useState } from 'react';
 import { useInRouterContext, useNavigate } from 'react-router-dom';
 import { cn } from '../../lib/cn.js';
 import { sanitizeNavUrl } from '../../lib/sanitizeUrl.js';
 import RadialRevealButton from '../originkit/ui/radial-reveal-button.tsx';
 import VelourBolster from '../originkit/ui/velour-bolster.tsx';
+
+// Cap simultaneous WebGL2 contexts across mounted VelourBolster instances so dense grids
+// never exhaust Chromium's context budget and evict navbar, showcase, or footer WebGL canvases.
+const MAX_ACTIVE_VELOUR_GL = 2;
+const activeVelourSlots = new Set();
+let nextVelourSlotToken = 1;
 
 function extractText(node) {
   if (typeof node === 'string' || typeof node === 'number') {
@@ -124,6 +130,25 @@ function RouterAwareButton({
   const ariaPressed = rest['aria-pressed'];
   const ariaLabel = rest['aria-label'];
   const isHighlighted = variant === 'primary' || variant === 'accent';
+  const [hasWebglSlot, setHasWebglSlot] = useState(false);
+
+  useEffect(() => {
+    if (!isHighlighted) {
+      setHasWebglSlot(false);
+      return undefined;
+    }
+    if (activeVelourSlots.size >= MAX_ACTIVE_VELOUR_GL) {
+      setHasWebglSlot(false);
+      return undefined;
+    }
+    const token = nextVelourSlotToken++;
+    activeVelourSlots.add(token);
+    setHasWebglSlot(true);
+    return () => {
+      activeVelourSlots.delete(token);
+      setHasWebglSlot(false);
+    };
+  }, [isHighlighted]);
 
   useEffect(() => {
     const inner = wrapperRef.current?.querySelector(
@@ -208,8 +233,8 @@ function RouterAwareButton({
     const dim = VELOUR_DIMENSIONS[size] || VELOUR_DIMENSIONS.md;
     const widthEstimate = Math.max(dim.minWidth, label.length * 10 + 48);
     const buttonWidth = Math.max(dim.baseWidth, Math.round((widthEstimate / dim.height) * dim.buttonHeight));
-    const fabric = variant === 'accent' ? 'var(--color-accent)' : 'var(--color-primary)';
-    const textColor = variant === 'accent' ? 'var(--color-accent-ink)' : 'var(--color-primary-ink)';
+    const fabric = variant === 'accent' ? 'var(--velour-accent-bg)' : 'var(--velour-primary-bg)';
+    const textColor = variant === 'accent' ? 'var(--velour-accent-ink)' : 'var(--velour-primary-ink)';
 
     return (
       <span
@@ -227,6 +252,7 @@ function RouterAwareButton({
         <VelourBolster
           text={label}
           link={safeHref}
+          forceFallback={!hasWebglSlot}
           background="transparent"
           fabric={fabric}
           textColor={textColor}
@@ -235,14 +261,14 @@ function RouterAwareButton({
           radius={dim.radius}
           font={{
             fontFamily: 'Akaya Kanadaka, system-ui, sans-serif',
-            fontWeight: 400,
-            fontSize: Math.round(dim.fontSize * 12),
+            fontWeight: 700,
+            fontSize: Math.round(dim.fontSize * 13.5),
           }}
           style={{
             width: '100%',
             height: '100%',
             aspectRatio: 'auto',
-            overflow: 'visible',
+            overflow: hasWebglSlot ? 'visible' : 'hidden',
           }}
         />
         {submitProxy}

@@ -101,5 +101,13 @@ describe('CartContext (unit)', () => {
     expect(remounted.result.current.items[0].price).toBe(22.5);
     expect(remounted.result.current.items[0].stock).toBe(4);
     expect(remounted.result.current.items[0].quantity).toBe(4);
+
+    let removedRec;
+    act(() => {
+      removedRec = remounted.result.current.reconcileProducts([], ['65f2b0000000000000000301']);
+    });
+    expect(removedRec.changed).toBe(true);
+    expect(removedRec.removedNames).toEqual(['Bulk Envelope Box']);
+    expect(remounted.result.current.items).toHaveLength(0);
   });
 });

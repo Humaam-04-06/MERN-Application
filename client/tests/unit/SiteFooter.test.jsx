@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SiteFooter } from '../../src/components/layout/SiteFooter.jsx';
 import { computeWordMetrics } from '../../src/components/layout/depotThreeScene.js';
 import { AuthContext } from '../../src/context/AuthContext.jsx';
@@ -109,5 +109,14 @@ describe('SiteFooter interactive 3D depot (unit)', () => {
     });
     expect(narrowMetrics.fs).toBeLessThan(46);
     expect(narrowMetrics.fs).toBeGreaterThanOrEqual(28);
+  });
+
+  it('scrolls to top cleanly when footer navigation links are clicked', () => {
+    const scrollSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    renderFooter(null);
+
+    fireEvent.click(screen.getByRole('link', { name: 'Categories' }));
+    expect(scrollSpy).toHaveBeenCalled();
+    scrollSpy.mockRestore();
   });
 });

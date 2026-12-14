@@ -38,6 +38,7 @@ export function SiteFooter() {
   const user = authCtx?.user ?? null;
 
   const [webglReady, setWebglReady] = useState(false);
+  const [contextLost, setContextLost] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [openId, setOpenId] = useState(null);
   const [cardVisible, setCardVisible] = useState(false);
@@ -139,6 +140,13 @@ export function SiteFooter() {
         },
         onPillHiddenChange: (hidden) => {
           if (active) setPillHidden(hidden);
+        },
+        onContextLost: () => {
+          if (!active) return;
+          sceneCtrlRef.current = null;
+          setWebglReady(false);
+          setContextLost(true);
+          setCardBox(null);
         },
       });
 
@@ -252,7 +260,12 @@ export function SiteFooter() {
         />
       </div>
 
-      <canvas ref={canvasRef} className="depot-gl" aria-hidden="true" />
+      <canvas
+        ref={canvasRef}
+        className="depot-gl"
+        hidden={contextLost}
+        aria-hidden="true"
+      />
 
       {shouldRenderCard && (
         <div
@@ -285,7 +298,10 @@ export function SiteFooter() {
                 to={chip.to}
                 state={chip.state}
                 className="depot-card-chip"
-                onClick={handleClose}
+                onClick={() => {
+                  handleClose();
+                  window.scrollTo?.(0, 0);
+                }}
               >
                 {chip.label}
               </Link>
@@ -300,7 +316,11 @@ export function SiteFooter() {
           <ul className="depot-nav-list">
             {FOOTER_NAV_LINKS.map((link) => (
               <li key={link.label}>
-                <Link to={link.to} className="depot-nav-link">
+                <Link
+                  to={link.to}
+                  className="depot-nav-link"
+                  onClick={() => window.scrollTo?.(0, 0)}
+                >
                   {link.label}
                 </Link>
               </li>

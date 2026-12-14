@@ -125,6 +125,7 @@ export async function mountDepotScene({
   onSelectComplete,
   onCloseComplete,
   onPillHiddenChange,
+  onContextLost,
 }) {
   let glCtx = null;
   try {
@@ -884,6 +885,14 @@ export async function mountDepotScene({
     typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
   resizeObserver?.observe(stageEl);
 
+  const onCanvasContextLost = (event) => {
+    event.preventDefault();
+    alive = false;
+    cancelAnimationFrame(rafId);
+    onContextLost?.();
+  };
+  canvasEl.addEventListener('webglcontextlost', onCanvasContextLost);
+
   updateCameraAndRail();
   syncCraneMeshes();
   renderer.render(scene, camera);
@@ -900,6 +909,7 @@ export async function mountDepotScene({
       resizeObserver?.disconnect();
       canvasEl.removeEventListener('pointermove', onPointerMove);
       canvasEl.removeEventListener('click', onCanvasClick);
+      canvasEl.removeEventListener('webglcontextlost', onCanvasContextLost);
       window.removeEventListener('resize', onResize);
       baseNormalMap.dispose();
       insideMat.dispose();
@@ -919,6 +929,11 @@ export async function mountDepotScene({
         if (obj.geometry) obj.geometry.dispose();
       });
       renderer.dispose();
+      try {
+        renderer.forceContextLoss();
+      } catch {
+        // Safe no-op when context was already evicted by the browser.
+      }
     },
   };
 }

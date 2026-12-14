@@ -439,4 +439,23 @@ describe('Phase P3a CartPage & Checkout (unit)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/invalid product reference/i);
     expect(submitted).toBe(false);
   });
+
+  it('prunes 404 stale products automatically on /cart and shows removal notice even if cart empties', async () => {
+    const STALE_DELETED_ID = '65f2b0000000000000000299';
+    renderCartPage({
+      seed: [
+        {
+          _id: STALE_DELETED_ID,
+          name: 'Legacy Removed Crate',
+          price: 55,
+          stock: 2,
+          qty: 1,
+        },
+      ],
+    });
+
+    const notice = await screen.findByRole('status');
+    expect(notice).toHaveTextContent(/removed unavailable items \(Legacy Removed Crate\)/i);
+    expect(screen.getByText(/your stockroom cart is empty/i)).toBeInTheDocument();
+  });
 });

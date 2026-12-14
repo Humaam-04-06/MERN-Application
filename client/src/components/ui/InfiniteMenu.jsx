@@ -969,6 +969,7 @@ const InfiniteMenu = ({
       gl.deleteProgram(program);
       gl.deleteShader(vertex);
       gl.deleteShader(fragment);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, []);
 
@@ -1058,7 +1059,12 @@ const InfiniteMenu = ({
         ...style,
       }}
     >
-      <canvas ref={canvasRef} className="infinite-menu__canvas" />
+      <canvas
+        ref={canvasRef}
+        className="infinite-menu__canvas"
+        hidden={fallbackMode}
+        style={fallbackMode ? { display: 'none' } : undefined}
+      />
 
       {fallbackMode && current?.image && (
         <div className="infinite-menu__fallback" aria-hidden="true">

@@ -121,7 +121,7 @@ export function CartPage() {
     [cart.items]
   );
 
-  const { data: liveProducts } = useQuery({
+  const { data: reconciledCatalog } = useQuery({
     queryKey: ['cart-reconcile', validProductIds],
     queryFn: async () => {
       const results = await Promise.allSettled(
@@ -129,19 +129,37 @@ export function CartPage() {
           api.get(`/products/${encodeURIComponent(id)}`).then((res) => res.data?.product || null)
         )
       );
-      return results
-        .filter((r) => r.status === 'fulfilled' && r.value)
-        .map((r) => r.value);
+      const products = [];
+      const missingIds = [];
+
+      results.forEach((result, idx) => {
+        if (result.status === 'fulfilled') {
+          if (result.value) {
+            products.push(result.value);
+          } else {
+            missingIds.push(validProductIds[idx]);
+          }
+          return;
+        }
+        if (result.reason?.response?.status === 404) {
+          missingIds.push(validProductIds[idx]);
+        }
+      });
+
+      return { products, missingIds };
     },
     enabled: validProductIds.length > 0,
     staleTime: 15_000,
   });
 
   useEffect(() => {
-    if (!Array.isArray(liveProducts) || liveProducts.length === 0) return;
-    const summary = cart.reconcileProducts(liveProducts);
+    if (!reconciledCatalog) return;
+    const { products = [], missingIds = [] } = reconciledCatalog;
+    if (products.length === 0 && missingIds.length === 0) return;
+    const summary = cart.reconcileProducts(products, missingIds);
     if (!summary.changed) return;
 
+    setServerError('');
     const parts = [];
     if (summary.adjustedNames.length > 0) {
       parts.push(`updated pricing or stock for ${summary.adjustedNames.join(', ')}`);
@@ -152,7 +170,7 @@ export function CartPage() {
     if (parts.length > 0) {
       setCatalogNotice(`Cart updated from live stockroom catalog: ${parts.join('; ')}.`);
     }
-  }, [liveProducts, cart.reconcileProducts]);
+  }, [reconciledCatalog, cart.reconcileProducts]);
 
   useEffect(() => {
     if (!auth.user) {
@@ -318,6 +336,7 @@ export function CartPage() {
     } catch (error) {
       const message = extractOrderErrorMessage(error);
       setServerError(message);
+      queryClient.invalidateQueries({ queryKey: ['cart-reconcile'] });
       requestAnimationFrame(() => errorAlertRef.current?.focus());
     } finally {
       setSubmitting(false);
@@ -326,7 +345,16 @@ export function CartPage() {
 
   if (cart.items.length === 0) {
     return (
-      <section className="mx-auto max-w-3xl py-8">
+      <section className="mx-auto max-w-3xl space-y-4 py-8">
+        {catalogNotice && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-[var(--radius-md)] border border-primary/35 bg-surface-accent px-4 py-3 text-sm text-ink"
+          >
+            {catalogNotice}
+          </div>
+        )}
         <div className="rounded-[var(--radius-lg)] border border-border bg-surface p-8 text-center sm:p-12">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-border bg-surface-muted text-primary">
             <HugeiconsIcon icon={ShoppingCart01Icon} size={26} strokeWidth={1.6} aria-hidden="true" />

@@ -29,6 +29,10 @@
   --color-primary-ink: var(--palette-cornsilk);
   --color-accent: var(--palette-sunbeam);
   --color-accent-ink: var(--palette-ink);
+  --velour-primary-bg: var(--palette-olive-leaf);
+  --velour-primary-ink: var(--palette-cornsilk);
+  --velour-accent-bg: #A84C19;
+  --velour-accent-ink: var(--palette-cornsilk);
   --color-ink: var(--palette-ink);
   --color-ink-muted: var(--palette-ink-muted);
   --color-border: var(--palette-border);
@@ -68,6 +72,10 @@
   --color-primary-ink: var(--palette-ink);
   --color-accent: var(--palette-sunbeam);
   --color-accent-ink: var(--palette-ink);
+  --velour-primary-bg: var(--palette-olive-leaf);
+  --velour-primary-ink: var(--palette-cornsilk);
+  --velour-accent-bg: #A84C19;
+  --velour-accent-ink: var(--palette-cornsilk);
   --color-ink: var(--palette-cornsilk);
   --color-ink-muted: var(--palette-desert-sand);
   --color-border: #3D572D;

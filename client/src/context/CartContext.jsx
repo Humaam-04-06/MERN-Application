@@ -176,11 +176,12 @@ export function CartProvider({ children }) {
   }, [commitItems]);
 
   const reconcileProducts = useCallback(
-    (freshProducts = []) => {
+    (freshProducts = [], missingProductIds = []) => {
       const byId = new Map();
       for (const prod of freshProducts) {
         if (prod?._id) byId.set(String(prod._id), prod);
       }
+      const missingSet = new Set(missingProductIds.map((id) => String(id)));
 
       const prev = itemsRef.current;
       let changed = false;
@@ -189,6 +190,11 @@ export function CartProvider({ children }) {
       const nextItems = [];
 
       for (const item of prev) {
+        if (missingSet.has(item.productId)) {
+          changed = true;
+          removedNames.push(item.name);
+          continue;
+        }
         const fresh = byId.get(item.productId);
         if (!fresh) {
           nextItems.push(item);

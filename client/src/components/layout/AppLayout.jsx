@@ -19,7 +19,7 @@ const PORTAL_PREFIXES = ['/dashboard', '/orders', '/profile', '/admin'];
 export function AppLayout() {
   const themeCtx = useContext(ThemeContext);
   const toastTheme = themeCtx?.theme ?? 'light';
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const isPortal = PORTAL_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
@@ -27,7 +27,7 @@ export function AppLayout() {
 
   useEffect(() => {
     window.scrollTo?.(0, 0);
-  }, [pathname]);
+  }, [pathname, search]);
 
   return (
     <div className="flex min-h-screen flex-col bg-bg text-ink">

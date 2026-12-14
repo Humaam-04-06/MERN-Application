@@ -7,7 +7,7 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { AccountSidebarShell } from '../components/account/AccountSidebarShell.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
@@ -28,6 +28,10 @@ import {
   validatePasswordChange,
   validateProfileUpdate,
 } from '../lib/userValidation.js';
+import {
+  createInitialProfileState,
+  profileWorkspaceReducer,
+} from '../lib/workspaceStateMachines.js';
 
 function extractApiError(error, fallback) {
   const data = error?.response?.data;
@@ -112,33 +116,40 @@ export function ProfilePage() {
 
   const activeUser = freshProfile || auth.user;
 
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [profileErrors, setProfileErrors] = useState({});
-  const [profileServerError, setProfileServerError] = useState('');
-  const [savingProfile, setSavingProfile] = useState(false);
-  const profileTouchedRef = useRef(false);
+  const [state, dispatch] = useReducer(
+    profileWorkspaceReducer,
+    undefined,
+    createInitialProfileState
+  );
+  const { profile, password: passwordState, mfa, avatar } = state;
+  const {
+    name,
+    phone,
+    errors: profileErrors,
+    serverError: profileServerError,
+  } = profile;
+  const savingProfile = profile.phase === 'saving';
+
+  const {
+    currentPassword,
+    newPassword,
+    confirmNewPassword,
+    showCurrent,
+    showNew,
+    showConfirm,
+    errors: passwordErrors,
+    serverError: passwordServerError,
+  } = passwordState;
+  const savingPassword = passwordState.phase === 'saving';
+
+  const { mfaPassword, showMfaPassword, error: mfaError } = mfa;
+  const savingMfa = mfa.phase === 'saving';
+
+  const avatarBusy = avatar.phase === 'busy';
+  const avatarError = avatar.error;
+
   const profileRefs = useRef({});
-
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmNewPassword, setConfirmNewPassword] = useState('');
-  const [showCurrent, setShowCurrent] = useState(false);
-  const [showNew, setShowNew] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
-  const [passwordErrors, setPasswordErrors] = useState({});
-  const [passwordServerError, setPasswordServerError] = useState('');
-  const [savingPassword, setSavingPassword] = useState(false);
   const passwordRefs = useRef({});
-
-  const [mfaPassword, setMfaPassword] = useState('');
-  const [showMfaPassword, setShowMfaPassword] = useState(false);
-  const [mfaError, setMfaError] = useState('');
-  const [savingMfa, setSavingMfa] = useState(false);
-
-  const [avatarBusy, setAvatarBusy] = useState(false);
-  const [avatarError, setAvatarError] = useState('');
-
   const profileErrorRef = useRef(null);
   const passwordErrorRef = useRef(null);
 
@@ -150,18 +161,16 @@ export function ProfilePage() {
   };
 
   const runAvatarMutation = async (action, successAlert, fallbackError) => {
-    setAvatarError('');
-    setAvatarBusy(true);
+    dispatch({ type: 'AVATAR_BUSY' });
     let updatedUser = null;
     try {
       updatedUser = await action();
       await syncAvatarUser(updatedUser);
     } catch (error) {
-      setAvatarError(extractApiError(error, fallbackError));
-      setAvatarBusy(false);
+      dispatch({ type: 'AVATAR_ERROR', error: extractApiError(error, fallbackError) });
       return;
     }
-    setAvatarBusy(false);
+    dispatch({ type: 'AVATAR_SUCCESS' });
     await alertSuccess(successAlert);
   };
 
@@ -172,7 +181,7 @@ export function ProfilePage() {
 
     const check = validateAvatarFile(file);
     if (!check.ok) {
-      setAvatarError(check.error);
+      dispatch({ type: 'AVATAR_ERROR', error: check.error });
       return;
     }
 
@@ -221,26 +230,23 @@ export function ProfilePage() {
   };
 
   useEffect(() => {
-    if (!activeUser || profileTouchedRef.current) return;
-    setName(activeUser.name || '');
-    setPhone(activeUser.phone || '');
+    if (!activeUser) return;
+    dispatch({ type: 'HYDRATE_PROFILE', user: activeUser });
   }, [activeUser]);
 
   const handleProfileSubmit = async (event) => {
     event.preventDefault();
     if (savingProfile) return;
-    setProfileServerError('');
 
     const validation = validateProfileUpdate({ name, phone });
     if (!validation.isValid) {
-      setProfileErrors(validation.errors);
+      dispatch({ type: 'PROFILE_VALIDATION_ERROR', errors: validation.errors });
       const firstKey = ['name', 'phone'].find((k) => validation.errors[k]);
       if (firstKey) profileRefs.current[firstKey]?.focus();
       return;
     }
-    setProfileErrors({});
 
-    setSavingProfile(true);
+    dispatch({ type: 'PROFILE_SUBMIT' });
     try {
       const res = await api.patch('/users/profile', validation.clean);
       const updatedUser = res.data?.user;
@@ -248,27 +254,25 @@ export function ProfilePage() {
         auth.setUser(updatedUser);
         queryClient.setQueryData(['user-profile', userScope], updatedUser);
         await queryClient.invalidateQueries({ queryKey: AUTH_ME_QUERY_KEY });
-        setName(updatedUser.name || '');
-        setPhone(updatedUser.phone || '');
-        profileTouchedRef.current = false;
       }
+      dispatch({ type: 'PROFILE_SAVED', user: updatedUser });
 
       await alertSuccess({
         title: 'Profile updated',
         text: 'Your account details have been saved.',
       });
     } catch (error) {
-      setProfileServerError(extractApiError(error, 'Failed to update your profile.'));
+      dispatch({
+        type: 'PROFILE_ERROR',
+        error: extractApiError(error, 'Failed to update your profile.'),
+      });
       requestAnimationFrame(() => profileErrorRef.current?.focus());
-    } finally {
-      setSavingProfile(false);
     }
   };
 
   const handlePasswordSubmit = async (event) => {
     event.preventDefault();
     if (savingPassword) return;
-    setPasswordServerError('');
 
     const validation = validatePasswordChange({
       currentPassword,
@@ -276,40 +280,37 @@ export function ProfilePage() {
       confirmNewPassword,
     });
     if (!validation.isValid) {
-      setPasswordErrors(validation.errors);
+      dispatch({ type: 'PASSWORD_VALIDATION_ERROR', errors: validation.errors });
       const firstKey = ['currentPassword', 'newPassword', 'confirmNewPassword'].find(
         (k) => validation.errors[k]
       );
       if (firstKey) passwordRefs.current[firstKey]?.focus();
       return;
     }
-    setPasswordErrors({});
 
-    setSavingPassword(true);
+    dispatch({ type: 'PASSWORD_SUBMIT' });
     try {
       await api.patch('/users/password', validation.payload);
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmNewPassword('');
+      dispatch({ type: 'PASSWORD_SAVED' });
       await alertSuccess({
         title: 'Password updated',
         text: 'Your password was updated and an SMTP security alert was sent to your email.',
       });
     } catch (error) {
-      setPasswordServerError(extractApiError(error, 'Failed to change your password.'));
+      dispatch({
+        type: 'PASSWORD_ERROR',
+        error: extractApiError(error, 'Failed to change your password.'),
+      });
       requestAnimationFrame(() => passwordErrorRef.current?.focus());
-    } finally {
-      setSavingPassword(false);
     }
   };
 
   const handleMfaToggle = async () => {
     if (savingMfa) return;
-    setMfaError('');
 
     const check = validateMfaUpdate({ currentPassword: mfaPassword });
     if (!check.isValid) {
-      setMfaError(check.error);
+      dispatch({ type: 'MFA_VALIDATION_ERROR', error: check.error });
       return;
     }
 
@@ -331,7 +332,7 @@ export function ProfilePage() {
       currentPassword: mfaPassword,
     };
 
-    setSavingMfa(true);
+    dispatch({ type: 'MFA_SUBMIT' });
     try {
       const res = await api.patch('/users/mfa', payload);
       const updatedUser = res.data?.user;
@@ -339,7 +340,7 @@ export function ProfilePage() {
         auth.setUser(updatedUser);
         queryClient.setQueryData(['user-profile', userScope], updatedUser);
       }
-      setMfaPassword('');
+      dispatch({ type: 'MFA_SAVED' });
       await alertSuccess({
         title: nextEnabled ? 'Email 2FA enabled' : 'Two-factor auth disabled',
         text: nextEnabled
@@ -347,9 +348,10 @@ export function ProfilePage() {
           : 'Two-factor authentication has been turned off.',
       });
     } catch (error) {
-      setMfaError(extractApiError(error, 'Could not update MFA setting.'));
-    } finally {
-      setSavingMfa(false);
+      dispatch({
+        type: 'MFA_ERROR',
+        error: extractApiError(error, 'Could not update MFA setting.'),
+      });
     }
   };
 
@@ -484,11 +486,9 @@ export function ProfilePage() {
                   disabled={savingProfile}
                   aria-invalid={profileErrors.name ? 'true' : undefined}
                   aria-describedby={profileErrors.name ? 'profile-name-error' : undefined}
-                  onChange={(e) => {
-                    profileTouchedRef.current = true;
-                    setName(e.target.value);
-                    if (profileErrors.name) setProfileErrors((prev) => ({ ...prev, name: undefined }));
-                  }}
+                  onChange={(e) =>
+                    dispatch({ type: 'SET_PROFILE_FIELD', field: 'name', value: e.target.value })
+                  }
                 />
                 {profileErrors.name && (
                   <p id="profile-name-error" className="mt-1 text-xs text-danger">
@@ -513,11 +513,9 @@ export function ProfilePage() {
                   disabled={savingProfile}
                   aria-invalid={profileErrors.phone ? 'true' : undefined}
                   aria-describedby={profileErrors.phone ? 'profile-phone-error' : undefined}
-                  onChange={(e) => {
-                    profileTouchedRef.current = true;
-                    setPhone(e.target.value);
-                    if (profileErrors.phone) setProfileErrors((prev) => ({ ...prev, phone: undefined }));
-                  }}
+                  onChange={(e) =>
+                    dispatch({ type: 'SET_PROFILE_FIELD', field: 'phone', value: e.target.value })
+                  }
                 />
                 {profileErrors.phone && (
                   <p id="profile-phone-error" className="mt-1 text-xs text-danger">
@@ -589,20 +587,22 @@ export function ProfilePage() {
                     value={currentPassword}
                     autoComplete="current-password"
                     show={showCurrent}
-                    onToggleShow={() => setShowCurrent((v) => !v)}
+                    onToggleShow={() =>
+                      dispatch({ type: 'TOGGLE_PASSWORD_VISIBILITY', key: 'showCurrent' })
+                    }
                     error={passwordErrors.currentPassword}
                     errorId="profile-current-password-error"
                     disabled={savingPassword}
                     inputRef={(el) => {
                       passwordRefs.current.currentPassword = el;
                     }}
-                    onChange={(e) => {
-                      setCurrentPassword(e.target.value);
-                      setPasswordServerError('');
-                      if (passwordErrors.currentPassword) {
-                        setPasswordErrors((prev) => ({ ...prev, currentPassword: undefined }));
-                      }
-                    }}
+                    onChange={(e) =>
+                      dispatch({
+                        type: 'SET_PASSWORD_FIELD',
+                        field: 'currentPassword',
+                        value: e.target.value,
+                      })
+                    }
                   />
 
                   <PasswordInputRow
@@ -611,19 +611,22 @@ export function ProfilePage() {
                     value={newPassword}
                     autoComplete="new-password"
                     show={showNew}
-                    onToggleShow={() => setShowNew((v) => !v)}
+                    onToggleShow={() =>
+                      dispatch({ type: 'TOGGLE_PASSWORD_VISIBILITY', key: 'showNew' })
+                    }
                     error={passwordErrors.newPassword}
                     errorId="profile-new-password-error"
                     disabled={savingPassword}
                     inputRef={(el) => {
                       passwordRefs.current.newPassword = el;
                     }}
-                    onChange={(e) => {
-                      setNewPassword(e.target.value);
-                      if (passwordErrors.newPassword) {
-                        setPasswordErrors((prev) => ({ ...prev, newPassword: undefined }));
-                      }
-                    }}
+                    onChange={(e) =>
+                      dispatch({
+                        type: 'SET_PASSWORD_FIELD',
+                        field: 'newPassword',
+                        value: e.target.value,
+                      })
+                    }
                   />
 
                   <PasswordInputRow
@@ -632,19 +635,22 @@ export function ProfilePage() {
                     value={confirmNewPassword}
                     autoComplete="new-password"
                     show={showConfirm}
-                    onToggleShow={() => setShowConfirm((v) => !v)}
+                    onToggleShow={() =>
+                      dispatch({ type: 'TOGGLE_PASSWORD_VISIBILITY', key: 'showConfirm' })
+                    }
                     error={passwordErrors.confirmNewPassword}
                     errorId="profile-confirm-password-error"
                     disabled={savingPassword}
                     inputRef={(el) => {
                       passwordRefs.current.confirmNewPassword = el;
                     }}
-                    onChange={(e) => {
-                      setConfirmNewPassword(e.target.value);
-                      if (passwordErrors.confirmNewPassword) {
-                        setPasswordErrors((prev) => ({ ...prev, confirmNewPassword: undefined }));
-                      }
-                    }}
+                    onChange={(e) =>
+                      dispatch({
+                        type: 'SET_PASSWORD_FIELD',
+                        field: 'confirmNewPassword',
+                        value: e.target.value,
+                      })
+                    }
                   />
 
                   <Button type="submit" variant="primary" size="md" disabled={savingPassword}>
@@ -692,14 +698,11 @@ export function ProfilePage() {
                   value={mfaPassword}
                   autoComplete="current-password"
                   show={showMfaPassword}
-                  onToggleShow={() => setShowMfaPassword((v) => !v)}
+                  onToggleShow={() => dispatch({ type: 'TOGGLE_MFA_PASSWORD' })}
                   error={mfaError}
                   errorId="profile-mfa-password-error"
                   disabled={savingMfa}
-                  onChange={(e) => {
-                    setMfaPassword(e.target.value);
-                    if (mfaError) setMfaError('');
-                  }}
+                  onChange={(e) => dispatch({ type: 'SET_MFA_PASSWORD', value: e.target.value })}
                 />
               </div>
             </div>

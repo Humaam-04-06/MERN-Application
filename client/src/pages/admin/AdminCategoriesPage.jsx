@@ -1,8 +1,12 @@
 import { Add01Icon, Delete02Icon, PencilEdit02Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useReducer, useRef, useState } from 'react';
 import { AdminSidebarShell } from '../../components/admin/AdminSidebarShell.jsx';
+import {
+  createEntityDialogState,
+  entityDialogReducer,
+} from '../../components/admin/adminWorkflowMachines.js';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Dialog, DialogContent } from '../../components/ui/Dialog.jsx';
@@ -26,13 +30,22 @@ export function AdminCategoriesPage() {
     staleTime: 15_000,
   });
 
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingCategory, setEditingCategory] = useState(null);
-  const [formState, setFormState] = useState(EMPTY_FORM);
-  const [fieldErrors, setFieldErrors] = useState({});
-  const [formServerError, setFormServerError] = useState('');
+  const [modalState, dispatchModal] = useReducer(
+    entityDialogReducer,
+    EMPTY_FORM,
+    createEntityDialogState
+  );
+  const {
+    mode: modalMode,
+    submitPhase,
+    entity: editingCategory,
+    formState,
+    fieldErrors,
+    serverError: formServerError,
+  } = modalState;
+  const dialogOpen = modalMode !== 'closed';
+  const submitting = submitPhase !== 'idle';
   const [pageError, setPageError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
 
   const nameInputRef = useRef(null);
   const descriptionInputRef = useRef(null);
@@ -40,22 +53,18 @@ export function AdminCategoriesPage() {
   const formErrorRef = useRef(null);
 
   const openCreateModal = () => {
-    setEditingCategory(null);
-    setFormState(EMPTY_FORM);
-    setFieldErrors({});
-    setFormServerError('');
-    setDialogOpen(true);
+    dispatchModal({ type: 'OPEN_CREATE', emptyForm: EMPTY_FORM });
   };
 
   const openEditModal = (category) => {
-    setEditingCategory(category);
-    setFormState({
-      name: category.name || '',
-      description: category.description || '',
+    dispatchModal({
+      type: 'OPEN_EDIT',
+      entity: category,
+      formState: {
+        name: category.name || '',
+        description: category.description || '',
+      },
     });
-    setFieldErrors({});
-    setFormServerError('');
-    setDialogOpen(true);
   };
 
   const invalidateCategoryCaches = async () => {
@@ -69,11 +78,10 @@ export function AdminCategoriesPage() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (submitting) return;
-    setFormServerError('');
 
     const validation = validateCategoryForm(formState);
     if (!validation.isValid) {
-      setFieldErrors(validation.errors);
+      dispatchModal({ type: 'VALIDATION_ERROR', errors: validation.errors });
       if (validation.errors.name) {
         nameInputRef.current?.focus();
       } else if (validation.errors.description) {
@@ -81,9 +89,8 @@ export function AdminCategoriesPage() {
       }
       return;
     }
-    setFieldErrors({});
 
-    setSubmitting(true);
+    dispatchModal({ type: 'START_SUBMIT', phase: 'saving' });
     try {
       if (editingCategory) {
         await api.patch(
@@ -96,16 +103,17 @@ export function AdminCategoriesPage() {
 
       await invalidateCategoryCaches();
       setPageError('');
-      setDialogOpen(false);
+      dispatchModal({ type: 'SUBMIT_SUCCESS', emptyForm: EMPTY_FORM });
       await alertSuccess({
         title: editingCategory ? 'Category updated' : 'Category created',
         text: `"${validation.clean.name}" has been saved to the catalog.`,
       });
     } catch (err) {
-      setFormServerError(extractAdminError(err, 'Could not save category.'));
+      dispatchModal({
+        type: 'SUBMIT_ERROR',
+        error: extractAdminError(err, 'Could not save category.'),
+      });
       requestAnimationFrame(() => formErrorRef.current?.focus());
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -235,7 +243,7 @@ export function AdminCategoriesPage() {
         )}
       </div>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      <Dialog open={dialogOpen} onOpenChange={(open) => !open && dispatchModal({ type: 'CLOSE' })}>
         <DialogContent title={editingCategory ? 'Edit Category' : 'New Category'}>
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             {formServerError && (
@@ -260,10 +268,9 @@ export function AdminCategoriesPage() {
                 disabled={submitting}
                 aria-invalid={fieldErrors.name ? 'true' : undefined}
                 aria-describedby={fieldErrors.name ? 'category-name-error' : undefined}
-                onChange={(e) => {
-                  setFormState((prev) => ({ ...prev, name: e.target.value }));
-                  if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
-                }}
+                onChange={(e) =>
+                  dispatchModal({ type: 'SET_FIELD', field: 'name', value: e.target.value })
+                }
               />
               {fieldErrors.name && (
                 <p id="category-name-error" className="mt-1 text-xs text-danger">
@@ -284,12 +291,13 @@ export function AdminCategoriesPage() {
                 disabled={submitting}
                 aria-invalid={fieldErrors.description ? 'true' : undefined}
                 aria-describedby={fieldErrors.description ? 'category-description-error' : undefined}
-                onChange={(e) => {
-                  setFormState((prev) => ({ ...prev, description: e.target.value }));
-                  if (fieldErrors.description) {
-                    setFieldErrors((prev) => ({ ...prev, description: undefined }));
-                  }
-                }}
+                onChange={(e) =>
+                  dispatchModal({
+                    type: 'SET_FIELD',
+                    field: 'description',
+                    value: e.target.value,
+                  })
+                }
                 className="w-full rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
               />
               {fieldErrors.description && (
@@ -305,7 +313,7 @@ export function AdminCategoriesPage() {
                 variant="outline"
                 size="sm"
                 disabled={submitting}
-                onClick={() => setDialogOpen(false)}
+                onClick={() => dispatchModal({ type: 'CLOSE' })}
               >
                 Cancel
               </Button>

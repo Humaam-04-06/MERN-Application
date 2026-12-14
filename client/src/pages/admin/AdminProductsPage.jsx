@@ -8,8 +8,12 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { AdminSidebarShell } from '../../components/admin/AdminSidebarShell.jsx';
+import {
+  createEntityDialogState,
+  entityDialogReducer,
+} from '../../components/admin/adminWorkflowMachines.js';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Dialog, DialogContent } from '../../components/ui/Dialog.jsx';
@@ -50,15 +54,25 @@ export function AdminProductsPage() {
   const [visibilityFilter, setVisibilityFilter] = useState('all');
   const [page, setPage] = useState(1);
 
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState(null);
-  const [formState, setFormState] = useState(INITIAL_PRODUCT_FORM);
+  const [modalState, dispatchModal] = useReducer(
+    entityDialogReducer,
+    INITIAL_PRODUCT_FORM,
+    createEntityDialogState
+  );
+  const {
+    mode: modalMode,
+    submitPhase,
+    entity: editingProduct,
+    formState,
+    fieldErrors,
+    serverError: formServerError,
+  } = modalState;
+  const dialogOpen = modalMode !== 'closed';
+  const submitting = submitPhase !== 'idle';
+
   const [imageFile, setImageFile] = useState(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState('');
-  const [fieldErrors, setFieldErrors] = useState({});
-  const [formServerError, setFormServerError] = useState('');
   const [pageError, setPageError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
 
   const fieldRefs = useRef({});
   const pageErrorRef = useRef(null);
@@ -133,29 +147,25 @@ export function AdminProductsPage() {
 
   const openCreateModal = () => {
     resetPreview();
-    setEditingProduct(null);
-    setFormState(INITIAL_PRODUCT_FORM);
-    setFieldErrors({});
-    setFormServerError('');
-    setDialogOpen(true);
+    dispatchModal({ type: 'OPEN_CREATE', emptyForm: INITIAL_PRODUCT_FORM });
   };
 
   const openEditModal = (product) => {
     resetPreview();
-    setEditingProduct(product);
-    setFormState({
-      name: product.name || '',
-      description: product.description || '',
-      price: String(product.price ?? ''),
-      stock: String(product.stock ?? ''),
-      category: product.category?._id || product.category || '',
-      customCategoryName: '',
-      customCategoryDescription: '',
-      isActive: product.isActive !== false,
+    dispatchModal({
+      type: 'OPEN_EDIT',
+      entity: product,
+      formState: {
+        name: product.name || '',
+        description: product.description || '',
+        price: String(product.price ?? ''),
+        stock: String(product.stock ?? ''),
+        category: product.category?._id || product.category || '',
+        customCategoryName: '',
+        customCategoryDescription: '',
+        isActive: product.isActive !== false,
+      },
     });
-    setFieldErrors({});
-    setFormServerError('');
-    setDialogOpen(true);
   };
 
   const handleImageChange = (event) => {
@@ -164,14 +174,14 @@ export function AdminProductsPage() {
     if (!check.isValid) {
       event.target.value = '';
       resetPreview();
-      setFieldErrors((prev) => ({ ...prev, image: check.error }));
+      dispatchModal({ type: 'SET_IMAGE_ERROR', error: check.error });
       return;
     }
 
     if (imagePreviewUrl && typeof URL?.revokeObjectURL === 'function') {
       URL.revokeObjectURL(imagePreviewUrl);
     }
-    setFieldErrors((prev) => ({ ...prev, image: undefined }));
+    dispatchModal({ type: 'SET_IMAGE_ERROR', error: undefined });
     setImageFile(file);
     if (file && typeof URL?.createObjectURL === 'function') {
       setImagePreviewUrl(URL.createObjectURL(file));
@@ -195,11 +205,10 @@ export function AdminProductsPage() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (submitting) return;
-    setFormServerError('');
 
     const validation = validateProductForm(formState, imageFile);
     if (!validation.isValid) {
-      setFieldErrors(validation.errors);
+      dispatchModal({ type: 'VALIDATION_ERROR', errors: validation.errors });
       const firstKey = [
         'name',
         'description',
@@ -213,9 +222,11 @@ export function AdminProductsPage() {
       if (firstKey) fieldRefs.current[firstKey]?.focus();
       return;
     }
-    setFieldErrors({});
 
-    setSubmitting(true);
+    dispatchModal({
+      type: 'START_SUBMIT',
+      phase: validation.clean.isCustomCategory ? 'creating_category' : 'saving',
+    });
     try {
       let resolvedCategoryId = validation.clean.category;
       if (validation.clean.isCustomCategory) {
@@ -231,19 +242,14 @@ export function AdminProductsPage() {
               ? prev
               : [...prev, createdCategory].sort((a, b) => a.name.localeCompare(b.name))
           );
-          setFormState((prev) => ({
-            ...prev,
-            category: createdCategory._id,
-            customCategoryName: '',
-            customCategoryDescription: '',
-          }));
+          dispatchModal({ type: 'CATEGORY_PROMOTED', categoryId: createdCategory._id });
         } catch (catErr) {
           const message = extractAdminError(catErr, 'Could not create custom category.');
           if (catErr?.response?.status === 409) {
-            setFieldErrors((prev) => ({ ...prev, customCategoryName: message }));
+            dispatchModal({ type: 'CATEGORY_FIELD_ERROR', error: message });
             requestAnimationFrame(() => fieldRefs.current.customCategoryName?.focus());
           } else {
-            setFormServerError(message);
+            dispatchModal({ type: 'SUBMIT_ERROR', error: message });
             requestAnimationFrame(() => formErrorRef.current?.focus());
           }
           return;
@@ -263,17 +269,18 @@ export function AdminProductsPage() {
 
       await invalidateCatalogCaches();
       setPageError('');
-      setDialogOpen(false);
+      dispatchModal({ type: 'SUBMIT_SUCCESS', emptyForm: INITIAL_PRODUCT_FORM });
       resetPreview();
       await alertSuccess({
         title: editingProduct ? 'Product updated' : 'Product created',
         text: `"${validation.clean.name}" saved to inventory.`,
       });
     } catch (err) {
-      setFormServerError(extractAdminError(err, 'Could not save product.'));
+      dispatchModal({
+        type: 'SUBMIT_ERROR',
+        error: extractAdminError(err, 'Could not save product.'),
+      });
       requestAnimationFrame(() => formErrorRef.current?.focus());
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -522,7 +529,7 @@ export function AdminProductsPage() {
         )}
       </div>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      <Dialog open={dialogOpen} onOpenChange={(open) => !open && dispatchModal({ type: 'CLOSE' })}>
         <DialogContent
           className="max-h-[88vh] overflow-y-auto"
           title={editingProduct ? 'Edit Product' : 'Add Product'}
@@ -552,10 +559,9 @@ export function AdminProductsPage() {
                 disabled={submitting}
                 aria-invalid={fieldErrors.name ? 'true' : undefined}
                 aria-describedby={fieldErrors.name ? 'product-name-error' : undefined}
-                onChange={(e) => {
-                  setFormState((p) => ({ ...p, name: e.target.value }));
-                  if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: undefined }));
-                }}
+                onChange={(e) =>
+                  dispatchModal({ type: 'SET_FIELD', field: 'name', value: e.target.value })
+                }
               />
               {fieldErrors.name && (
                 <p id="product-name-error" className="mt-1 text-xs text-danger">
@@ -578,12 +584,13 @@ export function AdminProductsPage() {
                 disabled={submitting}
                 aria-invalid={fieldErrors.description ? 'true' : undefined}
                 aria-describedby={fieldErrors.description ? 'product-description-error' : undefined}
-                onChange={(e) => {
-                  setFormState((p) => ({ ...p, description: e.target.value }));
-                  if (fieldErrors.description) {
-                    setFieldErrors((p) => ({ ...p, description: undefined }));
-                  }
-                }}
+                onChange={(e) =>
+                  dispatchModal({
+                    type: 'SET_FIELD',
+                    field: 'description',
+                    value: e.target.value,
+                  })
+                }
                 className="w-full rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               />
               {fieldErrors.description && (
@@ -610,10 +617,9 @@ export function AdminProductsPage() {
                   disabled={submitting}
                   aria-invalid={fieldErrors.price ? 'true' : undefined}
                   aria-describedby={fieldErrors.price ? 'product-price-error' : undefined}
-                  onChange={(e) => {
-                    setFormState((p) => ({ ...p, price: e.target.value }));
-                    if (fieldErrors.price) setFieldErrors((p) => ({ ...p, price: undefined }));
-                  }}
+                  onChange={(e) =>
+                    dispatchModal({ type: 'SET_FIELD', field: 'price', value: e.target.value })
+                  }
                 />
                 {fieldErrors.price && (
                   <p id="product-price-error" className="mt-1 text-xs text-danger">
@@ -638,10 +644,9 @@ export function AdminProductsPage() {
                   disabled={submitting}
                   aria-invalid={fieldErrors.stock ? 'true' : undefined}
                   aria-describedby={fieldErrors.stock ? 'product-stock-error' : undefined}
-                  onChange={(e) => {
-                    setFormState((p) => ({ ...p, stock: e.target.value }));
-                    if (fieldErrors.stock) setFieldErrors((p) => ({ ...p, stock: undefined }));
-                  }}
+                  onChange={(e) =>
+                    dispatchModal({ type: 'SET_FIELD', field: 'stock', value: e.target.value })
+                  }
                 />
                 {fieldErrors.stock && (
                   <p id="product-stock-error" className="mt-1 text-xs text-danger">
@@ -669,18 +674,9 @@ export function AdminProductsPage() {
                   ...categories.map((cat) => ({ value: cat._id, label: cat.name })),
                   { value: CUSTOM_CATEGORY_VALUE, label: '+ Custom category...', accent: true },
                 ]}
-                onChange={(e) => {
-                  const nextCategory = e.target.value;
-                  setFormState((p) => ({ ...p, category: nextCategory }));
-                  if (fieldErrors.category || fieldErrors.customCategoryName) {
-                    setFieldErrors((p) => ({
-                      ...p,
-                      category: undefined,
-                      customCategoryName: undefined,
-                      customCategoryDescription: undefined,
-                    }));
-                  }
-                }}
+                onChange={(e) =>
+                  dispatchModal({ type: 'SET_FIELD', field: 'category', value: e.target.value })
+                }
               />
               {fieldErrors.category && (
                 <p id="product-category-error" className="mt-1 text-xs text-danger">
@@ -711,12 +707,13 @@ export function AdminProductsPage() {
                           ? 'product-custom-category-error'
                           : undefined
                       }
-                      onChange={(e) => {
-                        setFormState((p) => ({ ...p, customCategoryName: e.target.value }));
-                        if (fieldErrors.customCategoryName) {
-                          setFieldErrors((p) => ({ ...p, customCategoryName: undefined }));
-                        }
-                      }}
+                      onChange={(e) =>
+                        dispatchModal({
+                          type: 'SET_FIELD',
+                          field: 'customCategoryName',
+                          value: e.target.value,
+                        })
+                      }
                     />
                     {fieldErrors.customCategoryName && (
                       <p
@@ -749,18 +746,13 @@ export function AdminProductsPage() {
                           ? 'product-custom-category-desc-error'
                           : undefined
                       }
-                      onChange={(e) => {
-                        setFormState((p) => ({
-                          ...p,
-                          customCategoryDescription: e.target.value,
-                        }));
-                        if (fieldErrors.customCategoryDescription) {
-                          setFieldErrors((p) => ({
-                            ...p,
-                            customCategoryDescription: undefined,
-                          }));
-                        }
-                      }}
+                      onChange={(e) =>
+                        dispatchModal({
+                          type: 'SET_FIELD',
+                          field: 'customCategoryDescription',
+                          value: e.target.value,
+                        })
+                      }
                     />
                     {fieldErrors.customCategoryDescription && (
                       <p
@@ -811,7 +803,9 @@ export function AdminProductsPage() {
                 type="checkbox"
                 checked={formState.isActive}
                 disabled={submitting}
-                onChange={(e) => setFormState((p) => ({ ...p, isActive: e.target.checked }))}
+                onChange={(e) =>
+                  dispatchModal({ type: 'SET_FIELD', field: 'isActive', value: e.target.checked })
+                }
                 className="h-4 w-4 accent-primary"
               />
               Visible in active storefront
@@ -823,16 +817,18 @@ export function AdminProductsPage() {
                 variant="outline"
                 size="sm"
                 disabled={submitting}
-                onClick={() => setDialogOpen(false)}
+                onClick={() => dispatchModal({ type: 'CLOSE' })}
               >
                 Cancel
               </Button>
               <Button type="submit" variant="primary" size="sm" disabled={submitting}>
-                {submitting
-                  ? 'Saving...'
-                  : editingProduct
-                    ? 'Save changes'
-                    : 'Create product'}
+                {submitPhase === 'creating_category'
+                  ? 'Creating category...'
+                  : submitting
+                    ? 'Saving...'
+                    : editingProduct
+                      ? 'Save changes'
+                      : 'Create product'}
               </Button>
             </div>
           </form>

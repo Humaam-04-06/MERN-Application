@@ -8,7 +8,7 @@ import {
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
@@ -25,15 +25,7 @@ import {
   validateShippingAddress,
 } from '../lib/orderValidation.js';
 import { alertSuccess, confirmDialog } from '../lib/sweetAlert.js';
-
-const INITIAL_ADDRESS = {
-  fullName: '',
-  phone: '',
-  street: '',
-  city: '',
-  postalCode: '',
-  country: '',
-};
+import { checkoutReducer, createInitialCheckoutState } from '../lib/workspaceStateMachines.js';
 
 const ADDRESS_FIELDS = [
   {
@@ -99,13 +91,10 @@ export function CartPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const [address, setAddress] = useState(INITIAL_ADDRESS);
-  const [fieldErrors, setFieldErrors] = useState({});
-  const [serverError, setServerError] = useState('');
-  const [catalogNotice, setCatalogNotice] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [state, dispatch] = useReducer(checkoutReducer, undefined, createInitialCheckoutState);
+  const { phase, address, fieldErrors, serverError, catalogNotice } = state;
+  const submitting = phase === 'submitting';
 
-  const prefilledRef = useRef({ fullName: false, phone: false });
   const idempotencyRef = useRef({ signature: '', key: '' });
   const inputRefs = useRef({});
   const removeBtnRefs = useRef({});
@@ -159,7 +148,6 @@ export function CartPage() {
     const summary = cart.reconcileProducts(products, missingIds);
     if (!summary.changed) return;
 
-    setServerError('');
     const parts = [];
     if (summary.adjustedNames.length > 0) {
       parts.push(`updated pricing or stock for ${summary.adjustedNames.join(', ')}`);
@@ -167,48 +155,25 @@ export function CartPage() {
     if (summary.removedNames.length > 0) {
       parts.push(`removed unavailable items (${summary.removedNames.join(', ')})`);
     }
-    if (parts.length > 0) {
-      setCatalogNotice(`Cart updated from live stockroom catalog: ${parts.join('; ')}.`);
-    }
+    dispatch({
+      type: 'APPLY_RECONCILIATION',
+      notice:
+        parts.length > 0
+          ? `Cart updated from live stockroom catalog: ${parts.join('; ')}.`
+          : '',
+    });
   }, [reconciledCatalog, cart.reconcileProducts]);
 
   useEffect(() => {
     if (!auth.user) {
-      setAddress(INITIAL_ADDRESS);
-      prefilledRef.current = { fullName: false, phone: false };
+      dispatch({ type: 'RESET_ON_LOGOUT' });
       return;
     }
-
-    setAddress((prev) => {
-      const next = { ...prev };
-      let changed = false;
-
-      if (!prefilledRef.current.fullName && !prev.fullName && auth.user.name) {
-        next.fullName = auth.user.name;
-        prefilledRef.current.fullName = true;
-        changed = true;
-      }
-      if (!prefilledRef.current.phone && !prev.phone && auth.user.phone) {
-        next.phone = auth.user.phone;
-        prefilledRef.current.phone = true;
-        changed = true;
-      }
-
-      return changed ? next : prev;
-    });
+    dispatch({ type: 'PREFILL_USER', user: auth.user });
   }, [auth.user]);
 
   const handleFieldChange = (fieldName, value) => {
-    setAddress((prev) => ({ ...prev, [fieldName]: value }));
-    if (fieldName === 'fullName') prefilledRef.current.fullName = true;
-    if (fieldName === 'phone') prefilledRef.current.phone = true;
-    setFieldErrors((prev) => {
-      if (!prev[fieldName]) return prev;
-      const next = { ...prev };
-      delete next[fieldName];
-      return next;
-    });
-    if (serverError) setServerError('');
+    dispatch({ type: 'SET_ADDRESS_FIELD', field: fieldName, value });
   };
 
   const handleRemoveItem = async (item, index) => {
@@ -245,8 +210,7 @@ export function CartPage() {
     });
     if (confirmed) {
       cart.clearCart();
-      setServerError('');
-      setCatalogNotice('');
+      dispatch({ type: 'CLEAR_MESSAGES' });
     }
   };
 
@@ -259,25 +223,22 @@ export function CartPage() {
       return;
     }
 
-    setServerError('');
-
     const itemCheck = validateOrderItems(cart.items);
     if (!itemCheck.isValid) {
-      setServerError(itemCheck.error);
+      dispatch({ type: 'VALIDATION_ERROR', serverError: itemCheck.error });
       requestAnimationFrame(() => errorAlertRef.current?.focus());
       return;
     }
 
     const validation = validateShippingAddress(address);
     if (!validation.isValid) {
-      setFieldErrors(validation.errors);
+      dispatch({ type: 'VALIDATION_ERROR', errors: validation.errors });
       const firstInvalidField = ADDRESS_FIELDS.find((f) => validation.errors[f.name]);
       if (firstInvalidField) {
         inputRefs.current[firstInvalidField.name]?.focus();
       }
       return;
     }
-    setFieldErrors({});
 
     const payloadItems = cart.items.map((item) => ({
       productId: item.productId,
@@ -296,7 +257,7 @@ export function CartPage() {
       };
     }
 
-    setSubmitting(true);
+    dispatch({ type: 'SUBMIT_START' });
     try {
       const response = await api.post('/orders', payload, {
         headers: {
@@ -306,8 +267,7 @@ export function CartPage() {
       const createdOrder = response.data?.order;
 
       cart.clearCart();
-      setAddress(INITIAL_ADDRESS);
-      prefilledRef.current = { fullName: false, phone: false };
+      dispatch({ type: 'SUBMIT_SUCCESS' });
       idempotencyRef.current = { signature: '', key: '' };
 
       await Promise.all([
@@ -335,11 +295,9 @@ export function CartPage() {
       }
     } catch (error) {
       const message = extractOrderErrorMessage(error);
-      setServerError(message);
+      dispatch({ type: 'SUBMIT_FAILED', error: message });
       queryClient.invalidateQueries({ queryKey: ['cart-reconcile'] });
       requestAnimationFrame(() => errorAlertRef.current?.focus());
-    } finally {
-      setSubmitting(false);
     }
   };
 

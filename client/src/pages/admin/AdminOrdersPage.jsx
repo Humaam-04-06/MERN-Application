@@ -8,10 +8,14 @@ import {
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { AdminSidebarShell } from '../../components/admin/AdminSidebarShell.jsx';
+import {
+  adminOrderModalReducer,
+  createInitialOrderModalState,
+} from '../../components/admin/adminWorkflowMachines.js';
 import {
   ORDER_STATUS_OPTIONS,
   OrderStatusBadge,
@@ -52,15 +56,22 @@ export function AdminOrdersPage() {
   const adminScope = auth.user?.id || 'anon';
 
   const [searchInput, setSearchInput] = useState(urlSearch);
-  const [inspectOrderId, setInspectOrderId] = useState(null);
-
-  const [statusOrder, setStatusOrder] = useState(null);
-  const [awaitingCancelConfirm, setAwaitingCancelConfirm] = useState(false);
-  const [nextStatus, setNextStatus] = useState('');
-  const [statusNote, setStatusNote] = useState('');
-  const [statusErrors, setStatusErrors] = useState({});
-  const [statusServerError, setStatusServerError] = useState('');
-  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [modalState, dispatchModal] = useReducer(
+    adminOrderModalReducer,
+    undefined,
+    createInitialOrderModalState
+  );
+  const {
+    mode: modalMode,
+    inspectOrderId,
+    statusOrder,
+    nextStatus,
+    statusNote,
+    statusErrors,
+    statusServerError,
+  } = modalState;
+  const updatingStatus = modalMode === 'saving_status';
+  const isStatusDialogOpen = modalMode === 'editing_status' || modalMode === 'saving_status';
   const [downloadingOrderId, setDownloadingOrderId] = useState(null);
 
   async function handleDownloadInvoice(order) {
@@ -209,18 +220,16 @@ export function AdminOrdersPage() {
 
   const openStatusModal = (order) => {
     const allowed = getAllowedOrderTransitions(order.status);
-    setStatusOrder(order);
-    setAwaitingCancelConfirm(false);
-    setNextStatus(allowed[0] || '');
-    setStatusNote('');
-    setStatusErrors({});
-    setStatusServerError('');
+    dispatchModal({
+      type: 'OPEN_STATUS',
+      order,
+      initialNextStatus: allowed[0] || '',
+    });
   };
 
   const handleSaveStatus = async (event) => {
     event.preventDefault();
     if (!statusOrder || updatingStatus) return;
-    setStatusServerError('');
 
     const validation = validateOrderStatusUpdate({
       currentStatus: statusOrder.status,
@@ -228,7 +237,7 @@ export function AdminOrdersPage() {
       note: statusNote,
     });
     if (!validation.isValid) {
-      setStatusErrors(validation.errors);
+      dispatchModal({ type: 'VALIDATION_ERROR', errors: validation.errors });
       if (validation.errors.status) {
         requestAnimationFrame(() => nextStatusRef.current?.focus());
       } else if (validation.errors.note) {
@@ -236,11 +245,10 @@ export function AdminOrdersPage() {
       }
       return;
     }
-    setStatusErrors({});
 
     if (validation.clean.status === 'Cancelled') {
       // Yield Radix Dialog's focus trap while SweetAlert2 confirms cancellation.
-      setAwaitingCancelConfirm(true);
+      dispatchModal({ type: 'START_CANCEL_CONFIRM' });
       const confirmed = await confirmDialog({
         title: `Cancel order ${statusOrder.orderNumber}?`,
         text: 'Reserved inventory will be restored and the customer will receive a cancellation email.',
@@ -248,11 +256,13 @@ export function AdminOrdersPage() {
         cancelButtonText: 'Keep active',
         danger: true,
       });
-      setAwaitingCancelConfirm(false);
-      if (!confirmed) return;
+      if (!confirmed) {
+        dispatchModal({ type: 'ABORT_CANCEL_CONFIRM' });
+        return;
+      }
     }
 
-    setUpdatingStatus(true);
+    dispatchModal({ type: 'START_SAVE' });
     try {
       const targetId = String(statusOrder._id);
       await api.patch(
@@ -273,16 +283,17 @@ export function AdminOrdersPage() {
       ]);
 
       const orderNum = statusOrder.orderNumber;
-      setStatusOrder(null);
+      dispatchModal({ type: 'SAVE_SUCCESS' });
       await alertSuccess({
         title: 'Order status updated',
         text: `${orderNum} moved to ${validation.clean.status}. Customer email notification triggered.`,
       });
     } catch (err) {
-      setStatusServerError(extractAdminError(err, 'Could not update order status.'));
+      dispatchModal({
+        type: 'SAVE_ERROR',
+        error: extractAdminError(err, 'Could not update order status.'),
+      });
       requestAnimationFrame(() => statusErrorRef.current?.focus());
-    } finally {
-      setUpdatingStatus(false);
     }
   };
 
@@ -444,7 +455,7 @@ export function AdminOrdersPage() {
                         size="sm"
                         aria-label={`Inspect order ${order.orderNumber}`}
                         icon={<HugeiconsIcon icon={ViewIcon} size={15} strokeWidth={1.8} />}
-                        onClick={() => setInspectOrderId(String(order._id))}
+                        onClick={() => dispatchModal({ type: 'OPEN_INSPECT', orderId: String(order._id) })}
                       >
                         Inspect
                       </Button>
@@ -513,7 +524,10 @@ export function AdminOrdersPage() {
         )}
       </div>
 
-      <Dialog open={Boolean(inspectOrderId)} onOpenChange={(open) => !open && setInspectOrderId(null)}>
+      <Dialog
+        open={modalMode === 'inspecting'}
+        onOpenChange={(open) => !open && dispatchModal({ type: 'CLOSE_INSPECT' })}
+      >
         <DialogContent
           className="max-h-[88vh] overflow-y-auto"
           title={inspectOrder ? `Order ${inspectOrder.orderNumber}` : 'Order Details'}
@@ -616,11 +630,9 @@ export function AdminOrdersPage() {
       </Dialog>
 
       <Dialog
-        open={Boolean(statusOrder) && !awaitingCancelConfirm}
+        open={isStatusDialogOpen}
         onOpenChange={(open) => {
-          if (!open && !awaitingCancelConfirm && !updatingStatus) {
-            setStatusOrder(null);
-          }
+          if (!open) dispatchModal({ type: 'CLOSE' });
         }}
       >
         <DialogContent
@@ -654,10 +666,7 @@ export function AdminOrdersPage() {
                     value: st,
                     label: st,
                   }))}
-                  onChange={(e) => {
-                    setNextStatus(e.target.value);
-                    if (statusErrors.status) setStatusErrors((p) => ({ ...p, status: undefined }));
-                  }}
+                  onChange={(e) => dispatchModal({ type: 'SET_NEXT_STATUS', value: e.target.value })}
                 />
                 {statusErrors.status && (
                   <p id="admin-next-status-error" className="mt-1 text-xs text-danger">
@@ -679,10 +688,7 @@ export function AdminOrdersPage() {
                   disabled={updatingStatus}
                   aria-invalid={Boolean(statusErrors.note) || undefined}
                   aria-describedby={statusErrors.note ? 'admin-status-note-error' : undefined}
-                  onChange={(e) => {
-                    setStatusNote(e.target.value);
-                    if (statusErrors.note) setStatusErrors((p) => ({ ...p, note: undefined }));
-                  }}
+                  onChange={(e) => dispatchModal({ type: 'SET_STATUS_NOTE', value: e.target.value })}
                   placeholder="Carrier tracking note or dispatch update..."
                   className="w-full rounded-[var(--radius-md)] border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 />
@@ -699,7 +705,7 @@ export function AdminOrdersPage() {
                   variant="outline"
                   size="sm"
                   disabled={updatingStatus}
-                  onClick={() => setStatusOrder(null)}
+                  onClick={() => dispatchModal({ type: 'CLOSE' })}
                 >
                   Cancel
                 </Button>

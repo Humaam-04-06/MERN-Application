@@ -192,7 +192,11 @@ describe('Phase 4 Auth, Email Verification, Password Recovery & MFA (integration
     await request(app).get('/api/auth/me').set('Cookie', cookies).expect(401);
     const postLogoutSession = await request(app).get('/api/auth/session').set('Cookie', cookies);
     expect(postLogoutSession.status).toBe(200);
-    expect(postLogoutSession.body).toEqual({ authenticated: false, user: null });
+    expect(postLogoutSession.body).toEqual({
+      authenticated: false,
+      user: null,
+      oauthProviders: { google: false, github: false },
+    });
   });
 
   it('handles forgot-password -> reset-password and invalidates prior sessions via tokenVersion', async () => {

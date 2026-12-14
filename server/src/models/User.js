@@ -2,6 +2,8 @@ import mongoose from 'mongoose';
 
 const SENSITIVE_FIELDS = [
   'passwordHash',
+  'googleId',
+  'githubId',
   'emailVerificationTokenHash',
   'emailVerificationExpires',
   'passwordResetTokenHash',
@@ -46,7 +48,27 @@ const userSchema = new mongoose.Schema(
     },
     passwordHash: {
       type: String,
-      required: true,
+      required: [
+        function () {
+          return this.authProvider === 'local';
+        },
+        'Password hash is required for local accounts',
+      ],
+      select: false,
+    },
+    authProvider: {
+      type: String,
+      enum: ['local', 'google', 'github'],
+      default: 'local',
+    },
+    googleId: {
+      type: String,
+      trim: true,
+      select: false,
+    },
+    githubId: {
+      type: String,
+      trim: true,
       select: false,
     },
     role: {
@@ -88,5 +110,8 @@ const userSchema = new mongoose.Schema(
     toObject: { transform: stripSensitive },
   }
 );
+
+userSchema.index({ googleId: 1 }, { unique: true, sparse: true });
+userSchema.index({ githubId: 1 }, { unique: true, sparse: true });
 
 export const User = mongoose.models.User || mongoose.model('User', userSchema);

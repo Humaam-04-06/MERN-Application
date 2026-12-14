@@ -376,10 +376,12 @@ export function RegisterPage() {
 
           <OAuthProviderGroup
             disabled={isBusy}
+            oauthProviders={auth.oauthProviders}
             onProviderClick={(providerName) =>
               triggerOAuthProvider({
                 providerName,
                 verb: 'Register',
+                oauthProviders: auth.oauthProviders,
                 setErrorMsg,
                 setStatusNote,
               })

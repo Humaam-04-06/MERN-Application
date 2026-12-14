@@ -159,7 +159,11 @@ describe('Phase 1 Security Foundation & Health API (integration)', () => {
     const sessionRes = await request(app).get('/api/auth/session');
 
     expect(sessionRes.status).toBe(200);
-    expect(sessionRes.body).toEqual({ authenticated: false, user: null });
+    expect(sessionRes.body).toEqual({
+      authenticated: false,
+      user: null,
+      oauthProviders: { google: false, github: false },
+    });
 
     await request(app).get('/api/auth/me').expect(401);
   });

@@ -10,11 +10,27 @@ import {
   verifyEmailQuerySchema,
 } from './auth.schema.js';
 import { createAuthService } from './auth.service.js';
+import { createOAuthService } from './oauth.service.js';
 
-export function createAuthRouter({ envConfig, mailer, authLimiter, authMiddleware }) {
+export function createAuthRouter({
+  envConfig,
+  mailer,
+  logger,
+  oauthFetch,
+  authLimiter,
+  oauthLimiter,
+  authMiddleware,
+}) {
   const router = Router();
   const authService = createAuthService({ envConfig, mailer });
-  const controller = createAuthController(authService);
+  const oauthService = createOAuthService({
+    envConfig,
+    authService,
+    mailer,
+    logger,
+    fetchFn: oauthFetch,
+  });
+  const controller = createAuthController(authService, oauthService);
   const { requireAuth, optionalAuth, requireVerified } = authMiddleware;
 
   router.post('/register', authLimiter, validateBody(registerSchema), controller.register);
@@ -32,6 +48,8 @@ export function createAuthRouter({ envConfig, mailer, authLimiter, authMiddlewar
   );
   router.post('/login', authLimiter, validateBody(loginSchema), controller.login);
   router.post('/mfa/verify', authLimiter, validateBody(otpCodeSchema), controller.verifyMfa);
+  router.get('/oauth/:provider', oauthLimiter || authLimiter, controller.startOAuth);
+  router.get('/oauth/:provider/callback', oauthLimiter || authLimiter, controller.oauthCallback);
   router.post(
     '/mfa/setup-totp',
     requireAuth,

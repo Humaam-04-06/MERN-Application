@@ -24,6 +24,7 @@ export function createApp({
   logger,
   mailer,
   imageStorage,
+  oauthFetch,
   mountExtraRoutes,
 } = {}) {
   const app = express();
@@ -39,7 +40,7 @@ export function createApp({
     corsRejectDisallowed,
     hppMiddleware,
   } = createSecurityMiddleware(envConfig);
-  const { generalLimiter, authLimiter } = createRateLimiters(envConfig);
+  const { generalLimiter, authLimiter, oauthLimiter } = createRateLimiters(envConfig);
   const { issueCsrfToken, verifyCsrf } = createCsrfMiddleware({
     secret: envConfig.CSRF_SECRET,
     isProd,
@@ -75,7 +76,10 @@ export function createApp({
     createAuthRouter({
       envConfig,
       mailer: activeMailer,
+      logger,
+      oauthFetch,
       authLimiter,
+      oauthLimiter,
       authMiddleware,
     })
   );

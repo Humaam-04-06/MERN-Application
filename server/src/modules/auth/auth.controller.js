@@ -1,7 +1,7 @@
 /**
- * Express controller handlers for authentication, verification, MFA, and password recovery.
+ * Express controller handlers for authentication, verification, MFA, OAuth, and password recovery.
  */
-export function createAuthController(authService) {
+export function createAuthController(authService, oauthService) {
   return {
     register: async (req, res, next) => {
       try {
@@ -88,7 +88,27 @@ export function createAuthController(authService) {
       res.status(200).json({
         authenticated: Boolean(req.user),
         user: req.user || null,
+        oauthProviders: oauthService?.getProviderStatus() || {
+          google: false,
+          github: false,
+        },
       });
+    },
+
+    startOAuth: async (req, res, next) => {
+      try {
+        await oauthService.startOAuth(req.params.provider, req, res);
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    oauthCallback: async (req, res, next) => {
+      try {
+        await oauthService.handleCallback(req.params.provider, req, res);
+      } catch (err) {
+        next(err);
+      }
     },
 
     forgotPassword: async (req, res, next) => {

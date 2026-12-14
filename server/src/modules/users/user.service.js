@@ -54,6 +54,13 @@ export function createUserService({ envConfig, mailer, logger }) {
     if (!user) {
       throw new AppError(404, 'USER_NOT_FOUND', 'User not found');
     }
+    if (!user.passwordHash) {
+      throw new AppError(
+        400,
+        'PASSWORD_NOT_SET',
+        'No local password is set on this account. Use Forgot Password to create one.'
+      );
+    }
 
     const matches = await verifyPassword(currentPassword, user.passwordHash);
     if (!matches) {
@@ -95,6 +102,13 @@ export function createUserService({ envConfig, mailer, logger }) {
     );
     if (!user) {
       throw new AppError(404, 'USER_NOT_FOUND', 'User not found');
+    }
+    if (!user.passwordHash) {
+      throw new AppError(
+        400,
+        'PASSWORD_NOT_SET',
+        'Set a local password via Forgot Password before changing 2FA settings'
+      );
     }
 
     const matches = await verifyPassword(currentPassword, user.passwordHash);

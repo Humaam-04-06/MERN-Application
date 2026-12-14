@@ -425,6 +425,8 @@ export function createAuthService({ envConfig, mailer }) {
     confirmTotp,
     logout,
     clearAuthCookies,
+    setAccessCookie,
+    setMfaCookie,
     forgotPassword,
     resetPassword,
   };

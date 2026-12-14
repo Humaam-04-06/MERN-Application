@@ -46,6 +46,11 @@ const envSchema = z
     CLOUDINARY_CLOUD_NAME: z.string().trim().default(''),
     CLOUDINARY_API_KEY: z.string().trim().default(''),
     CLOUDINARY_API_SECRET: z.string().default(''),
+    GOOGLE_CLIENT_ID: z.string().trim().default(''),
+    GOOGLE_CLIENT_SECRET: z.string().trim().default(''),
+    GITHUB_CLIENT_ID: z.string().trim().default(''),
+    GITHUB_CLIENT_SECRET: z.string().trim().default(''),
+    OAUTH_CALLBACK_BASE_URL: z.string().trim().default(''),
   })
   .superRefine((data, ctx) => {
     if (data.CSRF_SECRET === data.JWT_SECRET) {
@@ -71,6 +76,34 @@ const envSchema = z
         path: [data.SMTP_USER ? 'SMTP_PASS' : 'SMTP_USER'],
         message: 'SMTP_USER and SMTP_PASS must both be provided together',
       });
+    }
+    if (Boolean(data.GOOGLE_CLIENT_ID) !== Boolean(data.GOOGLE_CLIENT_SECRET)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [data.GOOGLE_CLIENT_ID ? 'GOOGLE_CLIENT_SECRET' : 'GOOGLE_CLIENT_ID'],
+        message: 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must both be provided together',
+      });
+    }
+    if (Boolean(data.GITHUB_CLIENT_ID) !== Boolean(data.GITHUB_CLIENT_SECRET)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [data.GITHUB_CLIENT_ID ? 'GITHUB_CLIENT_SECRET' : 'GITHUB_CLIENT_ID'],
+        message: 'GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET must both be provided together',
+      });
+    }
+    if (data.OAUTH_CALLBACK_BASE_URL) {
+      try {
+        const parsed = new URL(data.OAUTH_CALLBACK_BASE_URL);
+        if (!['http:', 'https:'].includes(parsed.protocol)) {
+          throw new Error('Invalid protocol');
+        }
+      } catch {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['OAUTH_CALLBACK_BASE_URL'],
+          message: 'OAUTH_CALLBACK_BASE_URL must be a valid http(s) origin URL',
+        });
+      }
     }
 
     const origins = data.CLIENT_URL.split(',')
@@ -118,8 +151,13 @@ export function parseEnv(rawEnv = process.env) {
     .map((s) => new URL(s.trim()).origin)
     .filter(Boolean);
 
+  const normalizedOAuthBase = result.data.OAUTH_CALLBACK_BASE_URL
+    ? new URL(result.data.OAUTH_CALLBACK_BASE_URL).origin
+    : '';
+
   return {
     ...result.data,
+    OAUTH_CALLBACK_BASE_URL: normalizedOAuthBase,
     CLIENT_ORIGINS,
   };
 }

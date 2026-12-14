@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../../src/context/AuthContext.jsx';
 import { resetCsrfCache } from '../../src/lib/api.js';
 import { LoginPage, resolveSafeRedirect } from '../../src/pages/LoginPage.jsx';
@@ -212,5 +212,38 @@ describe('LoginPage (unit)', () => {
       expect(screen.getByRole('heading', { name: 'Admin Dashboard' })).toBeInTheDocument();
     });
     expect(screen.getByTestId('landed-path')).toHaveTextContent('/admin');
+  });
+
+  it('activates OAuth provider navigation from session config, surfaces oauthError, and handles OAuth MFA redirect', async () => {
+    server.use(
+      http.get('/api/auth/session', () =>
+        HttpResponse.json(
+          {
+            authenticated: false,
+            user: null,
+            oauthProviders: { google: true, github: true },
+          },
+          { status: 200 }
+        )
+      )
+    );
+
+    const assignSpy = vi.fn();
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...window.location, assign: assignSpy },
+    });
+
+    renderLogin('/login?oauthError=unverified_email');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/verified email/i);
+    expect(screen.queryByText(/social sign-in activates once/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /continue with google/i }));
+    expect(assignSpy).toHaveBeenCalledWith('/api/auth/oauth/google');
+
+    renderLogin('/login?mfa=pending&method=email');
+    expect(
+      await screen.findByRole('heading', { name: /two-step verification/i })
+    ).toBeInTheDocument();
   });
 });

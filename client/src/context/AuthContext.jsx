@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useCallback, useContext, useMemo } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { api, resetCsrfCache } from '../lib/api.js';
 
 export const AuthContext = createContext(null);
@@ -8,12 +8,19 @@ export const AUTH_ME_QUERY_KEY = ['auth', 'me'];
 
 export function AuthProvider({ children }) {
   const queryClient = useQueryClient();
+  const [oauthProviders, setOauthProviders] = useState({ google: false, github: false });
 
   const { data: user = null, isLoading, isError, error, refetch } = useQuery({
     queryKey: AUTH_ME_QUERY_KEY,
     queryFn: async () => {
       try {
         const res = await api.get('/auth/session');
+        if (res.data?.oauthProviders) {
+          setOauthProviders({
+            google: Boolean(res.data.oauthProviders.google),
+            github: Boolean(res.data.oauthProviders.github),
+          });
+        }
         return res.data?.user || null;
       } catch (err) {
         if (err?.response?.status === 401 || err?.response?.status === 403) {
@@ -45,6 +52,7 @@ export function AuthProvider({ children }) {
   const value = useMemo(
     () => ({
       user,
+      oauthProviders,
       isLoading,
       isError,
       error,
@@ -54,7 +62,7 @@ export function AuthProvider({ children }) {
       refreshUser: refetch,
       logout,
     }),
-    [user, isLoading, isError, error, setUser, refetch, logout]
+    [user, oauthProviders, isLoading, isError, error, setUser, refetch, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

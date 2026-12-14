@@ -1,7 +1,7 @@
 import { LockKeyholeIcon, Mail01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   AuthPasswordField,
@@ -17,10 +17,23 @@ import { api } from '../lib/api.js';
 
 export { resolveSafeRedirect };
 
+const OAUTH_ERROR_MESSAGES = {
+  cancelled: 'Social sign-in was cancelled.',
+  invalid_state: 'Security verification failed during social sign-in. Please try again.',
+  unverified_email:
+    'Your Google or GitHub account does not expose a verified email address. Please use a verified email or register locally.',
+  account_deactivated: 'This account has been deactivated. Contact an administrator.',
+  account_conflict: 'This account is linked to a different external identity.',
+  provider_unavailable: 'That social login provider is not configured on this server.',
+  rate_limited: 'Too many social login attempts. Please wait a few minutes and try again.',
+  oauth_failed: 'Could not complete social sign-in right now. Please try again.',
+};
+
 export function LoginPage() {
   const auth = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -38,6 +51,35 @@ export function LoginPage() {
   const [mfaExpired, setMfaExpired] = useState(false);
 
   const isBusy = submitting || resending;
+
+  useEffect(() => {
+    const oauthError = searchParams.get('oauthError');
+    const pendingMfa = searchParams.get('mfa');
+    const methodParam = searchParams.get('method');
+    if (!oauthError && pendingMfa !== 'pending') return;
+
+    if (oauthError) {
+      setErrorMsg(OAUTH_ERROR_MESSAGES[oauthError] || OAUTH_ERROR_MESSAGES.oauth_failed);
+    } else if (pendingMfa === 'pending') {
+      setMfaMethod(methodParam === 'email' ? 'email' : 'totp');
+      setMfaCode('');
+      setMfaExpired(false);
+      setStatusNote('');
+      setErrorMsg('');
+      setStep('mfa');
+    }
+
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('oauthError');
+        next.delete('mfa');
+        next.delete('method');
+        return next;
+      },
+      { replace: true }
+    );
+  }, [searchParams, setSearchParams]);
 
   if (auth.user && step === 'credentials') {
     const dest = resolveSafeRedirect(location.state?.from, auth.user.role);
@@ -263,10 +305,13 @@ export function LoginPage() {
 
           <OAuthProviderGroup
             disabled={isBusy}
+            oauthProviders={auth.oauthProviders}
             onProviderClick={(providerName) =>
               triggerOAuthProvider({
                 providerName,
                 verb: 'Sign in',
+                oauthProviders: auth.oauthProviders,
+                returnTo: typeof location.state?.from === 'string' ? location.state.from : '',
                 setErrorMsg,
                 setStatusNote,
               })

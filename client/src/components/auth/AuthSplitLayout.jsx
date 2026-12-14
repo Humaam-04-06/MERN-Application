@@ -226,12 +226,25 @@ export function validatePasswordRules(
   return null;
 }
 
-/** Handles Google/GitHub OAuth click, gating behind VITE_ENABLE_OAUTH until configured. */
-export function triggerOAuthProvider({ providerName, verb = 'Sign in', setErrorMsg, setStatusNote }) {
+/** Handles Google/GitHub OAuth click via dynamic backend availability or VITE_ENABLE_OAUTH. */
+export function triggerOAuthProvider({
+  providerName,
+  verb = 'Sign in',
+  oauthProviders,
+  returnTo,
+  setErrorMsg,
+  setStatusNote,
+}) {
   setErrorMsg('');
-  if (import.meta.env.VITE_ENABLE_OAUTH === 'true') {
-    const slug = providerName.toLowerCase();
-    window.location.assign(`/api/auth/oauth/${slug}`);
+  const slug = providerName.toLowerCase();
+  const isEnabled =
+    Boolean(oauthProviders?.[slug]) || import.meta.env.VITE_ENABLE_OAUTH === 'true';
+  if (isEnabled) {
+    const query =
+      typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//')
+        ? `?from=${encodeURIComponent(returnTo)}`
+        : '';
+    window.location.assign(`/api/auth/oauth/${slug}${query}`);
     return;
   }
   const msg = `${providerName} OAuth is not configured on this server yet. ${verb} with your email and password above.`;
@@ -299,8 +312,10 @@ export function AuthPasswordField({
 }
 
 /** Shared OAuth buttons (Google & GitHub) using Originkit RadialRevealButton. */
-export function OAuthProviderGroup({ disabled = false, onProviderClick }) {
-  const oauthConfigured = import.meta.env.VITE_ENABLE_OAUTH === 'true';
+export function OAuthProviderGroup({ disabled = false, oauthProviders, onProviderClick }) {
+  const oauthConfigured =
+    Boolean(oauthProviders?.google || oauthProviders?.github) ||
+    import.meta.env.VITE_ENABLE_OAUTH === 'true';
 
   return (
     <>

@@ -416,82 +416,97 @@ export function ProfilePage() {
                 </div>
               )}
 
-              <p className="text-xs text-ink-muted">
-                Use at least 8 characters with uppercase, lowercase, and a number (max 72 bytes).
-                Signed in via Google or GitHub without a local password?{' '}
-                <Link to="/forgot-password" className="font-medium text-primary hover:underline">
-                  Set a password via reset link
-                </Link>
-                .
-              </p>
+              {activeUser?.hasPassword === false ? (
+                <div className="rounded-[var(--radius-md)] border border-border bg-bg p-4 text-xs text-ink-muted">
+                  <p className="font-medium text-ink">Passwordless social account</p>
+                  <p className="mt-1">
+                    You signed in via Google or GitHub and do not have a local password yet.{' '}
+                    <Link to="/forgot-password" className="font-medium text-primary hover:underline">
+                      Set a password via reset link
+                    </Link>{' '}
+                    to enable local password sign-in or password-confirmed 2FA changes.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <p className="text-xs text-ink-muted">
+                    Use at least 8 characters with uppercase, lowercase, and a number (max 72 bytes).
+                    Signed in via Google or GitHub without a local password?{' '}
+                    <Link to="/forgot-password" className="font-medium text-primary hover:underline">
+                      Set a password via reset link
+                    </Link>
+                    .
+                  </p>
 
-              <PasswordInputRow
-                id="profile-current-password"
-                label="Current password"
-                value={currentPassword}
-                autoComplete="current-password"
-                show={showCurrent}
-                onToggleShow={() => setShowCurrent((v) => !v)}
-                error={passwordErrors.currentPassword}
-                errorId="profile-current-password-error"
-                disabled={savingPassword}
-                inputRef={(el) => {
-                  passwordRefs.current.currentPassword = el;
-                }}
-                onChange={(e) => {
-                  setCurrentPassword(e.target.value);
-                  setPasswordServerError('');
-                  if (passwordErrors.currentPassword) {
-                    setPasswordErrors((prev) => ({ ...prev, currentPassword: undefined }));
-                  }
-                }}
-              />
+                  <PasswordInputRow
+                    id="profile-current-password"
+                    label="Current password"
+                    value={currentPassword}
+                    autoComplete="current-password"
+                    show={showCurrent}
+                    onToggleShow={() => setShowCurrent((v) => !v)}
+                    error={passwordErrors.currentPassword}
+                    errorId="profile-current-password-error"
+                    disabled={savingPassword}
+                    inputRef={(el) => {
+                      passwordRefs.current.currentPassword = el;
+                    }}
+                    onChange={(e) => {
+                      setCurrentPassword(e.target.value);
+                      setPasswordServerError('');
+                      if (passwordErrors.currentPassword) {
+                        setPasswordErrors((prev) => ({ ...prev, currentPassword: undefined }));
+                      }
+                    }}
+                  />
 
-              <PasswordInputRow
-                id="profile-new-password"
-                label="New password"
-                value={newPassword}
-                autoComplete="new-password"
-                show={showNew}
-                onToggleShow={() => setShowNew((v) => !v)}
-                error={passwordErrors.newPassword}
-                errorId="profile-new-password-error"
-                disabled={savingPassword}
-                inputRef={(el) => {
-                  passwordRefs.current.newPassword = el;
-                }}
-                onChange={(e) => {
-                  setNewPassword(e.target.value);
-                  if (passwordErrors.newPassword) {
-                    setPasswordErrors((prev) => ({ ...prev, newPassword: undefined }));
-                  }
-                }}
-              />
+                  <PasswordInputRow
+                    id="profile-new-password"
+                    label="New password"
+                    value={newPassword}
+                    autoComplete="new-password"
+                    show={showNew}
+                    onToggleShow={() => setShowNew((v) => !v)}
+                    error={passwordErrors.newPassword}
+                    errorId="profile-new-password-error"
+                    disabled={savingPassword}
+                    inputRef={(el) => {
+                      passwordRefs.current.newPassword = el;
+                    }}
+                    onChange={(e) => {
+                      setNewPassword(e.target.value);
+                      if (passwordErrors.newPassword) {
+                        setPasswordErrors((prev) => ({ ...prev, newPassword: undefined }));
+                      }
+                    }}
+                  />
 
-              <PasswordInputRow
-                id="profile-confirm-password"
-                label="Confirm new password"
-                value={confirmNewPassword}
-                autoComplete="new-password"
-                show={showConfirm}
-                onToggleShow={() => setShowConfirm((v) => !v)}
-                error={passwordErrors.confirmNewPassword}
-                errorId="profile-confirm-password-error"
-                disabled={savingPassword}
-                inputRef={(el) => {
-                  passwordRefs.current.confirmNewPassword = el;
-                }}
-                onChange={(e) => {
-                  setConfirmNewPassword(e.target.value);
-                  if (passwordErrors.confirmNewPassword) {
-                    setPasswordErrors((prev) => ({ ...prev, confirmNewPassword: undefined }));
-                  }
-                }}
-              />
+                  <PasswordInputRow
+                    id="profile-confirm-password"
+                    label="Confirm new password"
+                    value={confirmNewPassword}
+                    autoComplete="new-password"
+                    show={showConfirm}
+                    onToggleShow={() => setShowConfirm((v) => !v)}
+                    error={passwordErrors.confirmNewPassword}
+                    errorId="profile-confirm-password-error"
+                    disabled={savingPassword}
+                    inputRef={(el) => {
+                      passwordRefs.current.confirmNewPassword = el;
+                    }}
+                    onChange={(e) => {
+                      setConfirmNewPassword(e.target.value);
+                      if (passwordErrors.confirmNewPassword) {
+                        setPasswordErrors((prev) => ({ ...prev, confirmNewPassword: undefined }));
+                      }
+                    }}
+                  />
 
-              <Button type="submit" variant="primary" size="md" disabled={savingPassword}>
-                {savingPassword ? 'Updating...' : 'Update password'}
-              </Button>
+                  <Button type="submit" variant="primary" size="md" disabled={savingPassword}>
+                    {savingPassword ? 'Updating...' : 'Update password'}
+                  </Button>
+                </>
+              )}
             </form>
           </section>
         </div>

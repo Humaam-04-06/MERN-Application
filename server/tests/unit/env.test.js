@@ -59,6 +59,26 @@ describe('parseEnv (unit)', () => {
     ).toThrow();
   });
 
+  it('requires OAuth client ID and secret pairs together and validates OAUTH_CALLBACK_BASE_URL', () => {
+    expect(() =>
+      parseEnv({ ...validBaseEnv, GOOGLE_CLIENT_ID: 'only-id' })
+    ).toThrow();
+    expect(() =>
+      parseEnv({ ...validBaseEnv, GITHUB_CLIENT_SECRET: 'only-secret' })
+    ).toThrow();
+    expect(() =>
+      parseEnv({ ...validBaseEnv, OAUTH_CALLBACK_BASE_URL: 'not-a-url' })
+    ).toThrow();
+
+    const parsed = parseEnv({
+      ...validBaseEnv,
+      GOOGLE_CLIENT_ID: 'gid',
+      GOOGLE_CLIENT_SECRET: 'gsec',
+      OAUTH_CALLBACK_BASE_URL: 'https://stow.example.com/',
+    });
+    expect(parsed.OAUTH_CALLBACK_BASE_URL).toBe('https://stow.example.com');
+  });
+
   it('parses optional SMTP settings with safe defaults and boolean SMTP_SECURE', () => {
     const config = parseEnv({
       ...validBaseEnv,

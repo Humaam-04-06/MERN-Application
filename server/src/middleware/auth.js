@@ -33,7 +33,7 @@ export function createAuthMiddleware({ envConfig }) {
       };
     }
 
-    const user = await User.findById(decoded.sub);
+    const user = await User.findById(decoded.sub).select('+passwordHash');
     if (!user) {
       return { error: new AppError(401, 'UNAUTHORIZED', 'User no longer exists') };
     }
@@ -64,6 +64,8 @@ export function createAuthMiddleware({ envConfig }) {
         email: user.email,
         phone: user.phone,
         role: user.role,
+        authProvider: user.authProvider || 'local',
+        hasPassword: Boolean(user.passwordHash),
         isVerified: user.isVerified,
         isActive: user.isActive,
         mfaEnabled: user.mfaEnabled,

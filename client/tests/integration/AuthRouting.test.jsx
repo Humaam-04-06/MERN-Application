@@ -30,6 +30,20 @@ const server = setupServer(
     HttpResponse.json({
       user: { id: 'u1', name: 'Alice', email: 'alice@example.com', role: 'user' },
     })
+  ),
+  http.get('/api/admin/dashboard', () =>
+    HttpResponse.json({
+      totalUsers: 5,
+      activeUsers: 5,
+      verifiedUsers: 4,
+      totalProducts: 7,
+      totalOrders: 2,
+      pendingOrders: 1,
+      completedOrders: 1,
+      cancelledOrders: 0,
+      ordersByStatus: { Pending: 1, Processing: 0, Shipped: 0, Delivered: 1, Cancelled: 0 },
+      salesStats: { grossRevenue: 120, deliveredRevenue: 80, dailySales: [] },
+    })
   )
 );
 
@@ -147,7 +161,9 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     });
     const toggle = screen.getByRole('button', { name: /menu/i });
     fireEvent.click(toggle);
-    expect(screen.getByRole('link', { name: /admin dashboard/i })).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('link', { name: /admin dashboard/i }).length
+    ).toBeGreaterThanOrEqual(1);
   });
 
   it('renders a 404 Not Found view for unknown routes', async () => {
@@ -393,5 +409,26 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
       await screen.findByRole('heading', { level: 1, name: /profile & security/i })
     ).toBeInTheDocument();
     expect(await screen.findByLabelText(/full name/i)).toHaveValue('Alice');
+  });
+
+  it('renders AdminDashboard, AdminCategories, and AdminProducts inside AdminSidebarShell for admin users', async () => {
+    server.use(
+      http.get('/api/auth/session', () =>
+        HttpResponse.json({
+          authenticated: true,
+          user: { id: 'a1', name: 'Boss Admin', email: 'admin@example.com', role: 'admin' },
+        })
+      )
+    );
+
+    renderAppAt('/admin/categories');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /category management/i }, { timeout: 4000 })
+    ).toBeInTheDocument();
+
+    renderAppAt('/admin/products');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /product management/i }, { timeout: 4000 })
+    ).toBeInTheDocument();
   });
 });

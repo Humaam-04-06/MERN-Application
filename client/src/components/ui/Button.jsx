@@ -122,6 +122,7 @@ function RouterAwareButton({
   const needsSubmitProxy = !safeHref && type === 'submit';
   const wrapperProps = getWrapperProps(rest);
   const ariaPressed = rest['aria-pressed'];
+  const ariaLabel = rest['aria-label'];
   const isHighlighted = variant === 'primary' || variant === 'accent';
 
   useEffect(() => {
@@ -134,7 +135,12 @@ function RouterAwareButton({
     } else {
       inner.setAttribute('aria-pressed', String(ariaPressed));
     }
-  }, [ariaPressed, isHighlighted, safeHref]);
+    if (ariaLabel === undefined) {
+      if (!isHighlighted) inner.removeAttribute('aria-label');
+    } else {
+      inner.setAttribute('aria-label', String(ariaLabel));
+    }
+  }, [ariaPressed, ariaLabel, isHighlighted, safeHref]);
 
   const handleWrapperClick = useCallback(
     (event) => {

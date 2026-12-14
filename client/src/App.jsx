@@ -49,6 +49,21 @@ const DashboardPage = lazy(() =>
 const ProfilePage = lazy(() =>
   import('./pages/ProfilePage.jsx').then((m) => ({ default: m.ProfilePage }))
 );
+const AdminDashboardPage = lazy(() =>
+  import('./pages/admin/AdminDashboardPage.jsx').then((m) => ({
+    default: m.AdminDashboardPage,
+  }))
+);
+const AdminCategoriesPage = lazy(() =>
+  import('./pages/admin/AdminCategoriesPage.jsx').then((m) => ({
+    default: m.AdminCategoriesPage,
+  }))
+);
+const AdminProductsPage = lazy(() =>
+  import('./pages/admin/AdminProductsPage.jsx').then((m) => ({
+    default: m.AdminProductsPage,
+  }))
+);
 
 function PagePlaceholder({ title }) {
   return (
@@ -98,9 +113,9 @@ export function AppRoutes() {
         </Route>
 
         <Route element={<AdminRoute />}>
-          <Route path="/admin" element={<PagePlaceholder title="Admin Dashboard" />} />
-          <Route path="/admin/products" element={<PagePlaceholder title="Admin Products" />} />
-          <Route path="/admin/categories" element={<PagePlaceholder title="Admin Categories" />} />
+          <Route path="/admin" element={<AdminDashboardPage />} />
+          <Route path="/admin/products" element={<AdminProductsPage />} />
+          <Route path="/admin/categories" element={<AdminCategoriesPage />} />
           <Route path="/admin/orders" element={<PagePlaceholder title="Admin Orders" />} />
           <Route path="/admin/users" element={<PagePlaceholder title="Admin Users" />} />
         </Route>

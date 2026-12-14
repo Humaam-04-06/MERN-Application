@@ -251,6 +251,7 @@ export const SidebarLink = ({
     return (
       <button
         type="button"
+        aria-label={link.label}
         onClick={handleClick}
         className={cn(sharedClassName, "w-full text-left")}
         {...restProps}
@@ -265,6 +266,7 @@ export const SidebarLink = ({
     return (
       <Link
         to={safeHref}
+        aria-label={link.label}
         onClick={handleClick}
         className={sharedClassName}
         {...restProps}
@@ -278,6 +280,7 @@ export const SidebarLink = ({
   return (
     <a
       href={safeHref}
+      aria-label={link.label}
       onClick={handleClick}
       className={sharedClassName}
       {...restProps}

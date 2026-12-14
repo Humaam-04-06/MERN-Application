@@ -64,17 +64,16 @@ const AdminProductsPage = lazy(() =>
     default: m.AdminProductsPage,
   }))
 );
-
-function PagePlaceholder({ title }) {
-  return (
-    <section className="rounded-[var(--radius-lg)] border border-border bg-surface p-8">
-      <h1 className="text-3xl text-primary">{title}</h1>
-      <p className="mt-2 text-ink-muted">
-        Theme foundation ready. Waiting for your page prompt &amp; assets.
-      </p>
-    </section>
-  );
-}
+const AdminOrdersPage = lazy(() =>
+  import('./pages/admin/AdminOrdersPage.jsx').then((m) => ({
+    default: m.AdminOrdersPage,
+  }))
+);
+const AdminUsersPage = lazy(() =>
+  import('./pages/admin/AdminUsersPage.jsx').then((m) => ({
+    default: m.AdminUsersPage,
+  }))
+);
 
 function NotFoundPage() {
   return (
@@ -116,8 +115,8 @@ export function AppRoutes() {
           <Route path="/admin" element={<AdminDashboardPage />} />
           <Route path="/admin/products" element={<AdminProductsPage />} />
           <Route path="/admin/categories" element={<AdminCategoriesPage />} />
-          <Route path="/admin/orders" element={<PagePlaceholder title="Admin Orders" />} />
-          <Route path="/admin/users" element={<PagePlaceholder title="Admin Users" />} />
+          <Route path="/admin/orders" element={<AdminOrdersPage />} />
+          <Route path="/admin/users" element={<AdminUsersPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

@@ -140,7 +140,16 @@ function RouterAwareButton({
     } else {
       inner.setAttribute('aria-label', String(ariaLabel));
     }
-  }, [ariaPressed, ariaLabel, isHighlighted, safeHref]);
+    if (inner.tagName === 'BUTTON') {
+      inner.disabled = Boolean(disabled);
+    } else if (disabled) {
+      inner.setAttribute('aria-disabled', 'true');
+      inner.setAttribute('tabindex', '-1');
+    } else {
+      inner.removeAttribute('aria-disabled');
+      inner.removeAttribute('tabindex');
+    }
+  }, [ariaPressed, ariaLabel, disabled, isHighlighted, safeHref]);
 
   const handleWrapperClick = useCallback(
     (event) => {

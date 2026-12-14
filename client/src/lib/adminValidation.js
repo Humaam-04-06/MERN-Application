@@ -108,3 +108,39 @@ export function buildProductFormData(clean, imageFile = null) {
   }
   return formData;
 }
+
+export const ORDER_TRANSITIONS = {
+  Pending: ['Processing', 'Shipped', 'Delivered', 'Cancelled'],
+  Processing: ['Shipped', 'Delivered', 'Cancelled'],
+  Shipped: ['Delivered'],
+  Delivered: [],
+  Cancelled: [],
+};
+
+/** Returns valid next statuses allowed by server order state machine. */
+export function getAllowedOrderTransitions(currentStatus) {
+  return ORDER_TRANSITIONS[currentStatus] || [];
+}
+
+/** Validates admin order status updates against updateOrderStatusSchema and transition rules. */
+export function validateOrderStatusUpdate({ currentStatus, nextStatus, note = '' } = {}) {
+  const allowed = getAllowedOrderTransitions(currentStatus);
+  const cleanNote = String(note || '').trim();
+  const errors = {};
+
+  if (!allowed.includes(nextStatus)) {
+    errors.status = `Cannot transition order from ${currentStatus || 'Unknown'} to ${nextStatus || 'empty'}.`;
+  }
+  if (cleanNote.length > 200) {
+    errors.note = 'Status note cannot exceed 200 characters.';
+  }
+
+  return {
+    isValid: Object.keys(errors).length === 0,
+    errors,
+    clean: {
+      status: nextStatus,
+      note: cleanNote,
+    },
+  };
+}

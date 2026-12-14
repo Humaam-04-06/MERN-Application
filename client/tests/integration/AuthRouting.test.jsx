@@ -44,6 +44,18 @@ const server = setupServer(
       ordersByStatus: { Pending: 1, Processing: 0, Shipped: 0, Delivered: 1, Cancelled: 0 },
       salesStats: { grossRevenue: 120, deliveredRevenue: 80, dailySales: [] },
     })
+  ),
+  http.get('/api/orders', () =>
+    HttpResponse.json({
+      data: [],
+      pagination: { page: 1, pageSize: 10, totalItems: 0, totalPages: 1 },
+    })
+  ),
+  http.get('/api/admin/users', () =>
+    HttpResponse.json({
+      data: [],
+      pagination: { page: 1, pageSize: 20, totalItems: 0, totalPages: 1 },
+    })
   )
 );
 
@@ -429,6 +441,16 @@ describe('Phase 8 Auth Hydration & Role-Based Routing (integration)', () => {
     renderAppAt('/admin/products');
     expect(
       await screen.findByRole('heading', { level: 1, name: /product management/i }, { timeout: 4000 })
+    ).toBeInTheDocument();
+
+    renderAppAt('/admin/orders');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /order management/i }, { timeout: 4000 })
+    ).toBeInTheDocument();
+
+    renderAppAt('/admin/users');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /user management/i }, { timeout: 4000 })
     ).toBeInTheDocument();
   });
 });

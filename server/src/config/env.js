@@ -139,7 +139,34 @@ const envSchema = z
  * Validates raw environment variables at startup and returns a normalized config object.
  */
 export function parseEnv(rawEnv = process.env) {
-  const result = envSchema.safeParse(rawEnv);
+  const isVercel = rawEnv.VERCEL === '1' || rawEnv.VERCEL === 'true';
+  const normalizedInput = { ...rawEnv };
+
+  if (isVercel && normalizedInput.TRUST_PROXY === undefined) {
+    normalizedInput.TRUST_PROXY = '1';
+  }
+
+  if (isVercel && !String(normalizedInput.CLIENT_URL || '').trim()) {
+    const derivedHosts = [
+      normalizedInput.VERCEL_PROJECT_PRODUCTION_URL,
+      normalizedInput.VERCEL_URL,
+    ]
+      .map((host) =>
+        String(host || '')
+          .trim()
+          .replace(/^https?:\/\//i, '')
+          .replace(/\/+$/, '')
+      )
+      .filter((host) => host && !host.includes('*'));
+
+    if (derivedHosts.length > 0) {
+      normalizedInput.CLIENT_URL = Array.from(
+        new Set(derivedHosts.map((host) => `https://${host}`))
+      ).join(',');
+    }
+  }
+
+  const result = envSchema.safeParse(normalizedInput);
   if (!result.success) {
     const messages = result.error.issues.map(
       (issue) => `${issue.path.join('.') || 'env'}: ${issue.message}`

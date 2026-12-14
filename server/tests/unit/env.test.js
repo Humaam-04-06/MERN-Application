@@ -108,4 +108,31 @@ describe('parseEnv (unit)', () => {
       parseEnv({ ...validBaseEnv, SMTP_PASS: 'only-pass' })
     ).toThrow(/SMTP_USER/i);
   });
+
+  it('defaults TRUST_PROXY to 1 under VERCEL unless explicitly overridden', () => {
+    const vercelDefault = parseEnv({ ...validBaseEnv, VERCEL: '1' });
+    expect(vercelDefault.TRUST_PROXY).toBe(1);
+
+    const vercelExplicit = parseEnv({
+      ...validBaseEnv,
+      VERCEL: '1',
+      TRUST_PROXY: '0',
+    });
+    expect(vercelExplicit.TRUST_PROXY).toBe(0);
+  });
+
+  it('derives CLIENT_ORIGINS from VERCEL host variables when CLIENT_URL is omitted under VERCEL=1', () => {
+    const { CLIENT_URL: _omitted, ...envWithoutClientUrl } = validBaseEnv;
+    const config = parseEnv({
+      ...envWithoutClientUrl,
+      VERCEL: '1',
+      VERCEL_PROJECT_PRODUCTION_URL: 'stow-inventory.vercel.app',
+      VERCEL_URL: 'stow-inventory-preview.vercel.app',
+    });
+
+    expect(config.CLIENT_ORIGINS).toEqual([
+      'https://stow-inventory.vercel.app',
+      'https://stow-inventory-preview.vercel.app',
+    ]);
+  });
 });

@@ -52,8 +52,13 @@ describe('Phase 3 Nodemailer SMTP Service (integration)', () => {
       status: 'Delivered',
       note: 'Left at front desk',
     });
+    const r7 = await mailer.sendMfaOtpEmail({
+      to: 'alice@example.com',
+      name: 'Alice',
+      otp: '904215',
+    });
 
-    for (const res of [r1, r2, r3, r4, r5, r6]) {
+    for (const res of [r1, r2, r3, r4, r5, r6, r7]) {
       const parsed = JSON.parse(res.message);
       expect(parsed.to[0].address).toBe('alice@example.com');
       expect(parsed.from.address).toBe('noreply@smartinventory.local');

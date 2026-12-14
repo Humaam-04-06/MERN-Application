@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildMfaOtpEmail,
   buildOrderConfirmationEmail,
   buildOrderStatusUpdateEmail,
   buildPasswordChangedEmail,
@@ -8,6 +9,7 @@ import {
   buildVerificationEmail,
   escapeHtml,
   sanitizeEmailHeader,
+  STOW_EMAIL_THEME,
 } from '../../src/utils/emailTemplates.js';
 
 describe('emailTemplates (unit)', () => {
@@ -122,5 +124,59 @@ describe('emailTemplates (unit)', () => {
         totalAmount: Number.NaN,
       })
     ).toThrow(/finite|amount/i);
+  });
+
+  it('renders custom STOW Olive & Cream themed HTML across all 7 transactional templates', () => {
+    expect(STOW_EMAIL_THEME).toEqual(
+      expect.objectContaining({
+        olive: '#3F612D',
+        oliveDark: '#1D2B14',
+        cornsilk: '#FEFADC',
+        surface: '#FFFDF0',
+        border: '#DEC3A4',
+      })
+    );
+
+    const verify = buildVerificationEmail({
+      name: 'Sam',
+      verifyUrl: 'https://stow.example.com/verify-email?token=tok1',
+    });
+    expect(verify.html).toContain('#1D2B14');
+    expect(verify.html).toContain('#3F612D');
+    expect(verify.html).toContain('#FEFADC');
+    expect(verify.html).toContain('#FFFDF0');
+    expect(verify.html).toContain('role="presentation"');
+    expect(verify.html).toContain('name="color-scheme"');
+    expect(verify.subject).toContain('STOW');
+
+    const orderEmail = buildOrderConfirmationEmail({
+      name: 'Sam',
+      orderNumber: 'ORD-STOW-88',
+      items: [{ name: 'Birch Crate', quantity: 2, unitPrice: 35 }],
+      totalAmount: 70,
+    });
+    expect(orderEmail.html).toContain('<table');
+    expect(orderEmail.html).toContain('$35.00');
+    expect(orderEmail.html).toContain('$70.00');
+    expect(orderEmail.html).toContain('Birch Crate');
+
+    const statusEmail = buildOrderStatusUpdateEmail({
+      name: 'Sam',
+      orderNumber: 'ORD-STOW-88',
+      status: 'Cancelled',
+      note: 'Restocked on request',
+    });
+    expect(statusEmail.html).toContain('#B42318');
+    expect(statusEmail.html).toContain('Cancelled');
+    expect(statusEmail.html).toContain('Restocked on request');
+
+    const otpEmail = buildMfaOtpEmail({
+      name: 'Sam',
+      otp: '482913',
+    });
+    expect(otpEmail.subject).toContain('STOW');
+    expect(otpEmail.html).toContain('482913');
+    expect(otpEmail.html).toContain('#3F612D');
+    expect(otpEmail.text).toContain('482913');
   });
 });

@@ -34,12 +34,19 @@ export function sanitizeNavUrl(rawUrl, { fallback = '#', allowDataImage = false 
   return fallback;
 }
 
+const SAFE_RASTER_DATA_URI = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i;
+const MAX_PRODUCT_DATA_URI_LEN = 1_100_000;
+const MAX_AVATAR_DATA_URI_LEN = 750_000;
+
 export function sanitizeImageUrl(rawUrl, fallback = '') {
   if (typeof rawUrl !== 'string') return fallback;
   const trimmed = rawUrl.trim();
-  if (!trimmed) return fallback;
+  if (!trimmed || trimmed.length > MAX_PRODUCT_DATA_URI_LEN) return fallback;
 
   const normalized = trimmed.replace(/[\u0000-\u0020]+/g, '');
+  if (SAFE_RASTER_DATA_URI.test(normalized)) {
+    return trimmed;
+  }
   if (/^(javascript|vbscript|data):/i.test(normalized)) {
     return fallback;
   }
@@ -65,12 +72,6 @@ export function sanitizeImageUrl(rawUrl, fallback = '') {
 export function sanitizeAvatarUrl(rawUrl, fallback = '') {
   if (typeof rawUrl !== 'string') return fallback;
   const trimmed = rawUrl.trim();
-  if (!trimmed || trimmed.length > 750_000) return fallback;
-
-  const normalized = trimmed.replace(/[\u0000-\u0020]+/g, '');
-  if (/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(normalized)) {
-    return trimmed;
-  }
-
+  if (!trimmed || trimmed.length > MAX_AVATAR_DATA_URI_LEN) return fallback;
   return sanitizeImageUrl(trimmed, fallback);
 }

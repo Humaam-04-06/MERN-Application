@@ -289,9 +289,11 @@ describe('Phase P5a Admin Dashboard, Categories & Products (unit)', () => {
     expect(await screen.findByText('Corrugated Birch Crate')).toBeInTheDocument();
 
     const visibilitySelect = screen.getByLabelText(/visibility/i);
-    expect(visibilitySelect).toHaveValue('all');
-    fireEvent.change(visibilitySelect, { target: { value: 'active' } });
-    expect(visibilitySelect).toHaveValue('active');
+    expect(visibilitySelect).toHaveAttribute('role', 'combobox');
+    expect(visibilitySelect).toHaveTextContent('All (including hidden)');
+    fireEvent.click(visibilitySelect);
+    fireEvent.click(screen.getByRole('option', { name: 'Active storefront only' }));
+    expect(visibilitySelect).toHaveTextContent('Active storefront only');
 
     fireEvent.click(screen.getByRole('button', { name: /add product/i }));
     const fileInput = await screen.findByLabelText(/product image/i);
@@ -328,7 +330,8 @@ describe('Phase P5a Admin Dashboard, Categories & Products (unit)', () => {
     });
     fireEvent.change(screen.getByLabelText(/price/i), { target: { value: '89.50' } });
     fireEvent.change(screen.getByLabelText(/stock quantity/i), { target: { value: '12' } });
-    fireEvent.change(screen.getByLabelText(/^category$/i), { target: { value: CAT_1_ID } });
+    fireEvent.click(screen.getByLabelText(/^category$/i));
+    fireEvent.click(screen.getByRole('option', { name: 'Crates' }));
 
     fireEvent.click(screen.getByRole('button', { name: /create product/i }));
 
@@ -360,6 +363,52 @@ describe('Phase P5a Admin Dashboard, Categories & Products (unit)', () => {
         })
       );
       expect(deletedProductId).toBe(PROD_1_ID);
+    });
+  });
+
+  it('creates a custom category inline from Add Product Category dropdown and attaches it to the new product', async () => {
+    const swalSpy = vi.spyOn(getSwal(), 'fire').mockResolvedValue({ isConfirmed: true });
+    renderAdminRoute('/admin/products');
+
+    expect(await screen.findByText('Corrugated Birch Crate')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /add product/i }));
+
+    fireEvent.change(await screen.findByLabelText(/product name/i), {
+      target: { value: 'Insulated Gel Cooler' },
+    });
+    fireEvent.change(screen.getByLabelText(/description/i), {
+      target: { value: 'Modular insulated pack for temperature-sensitive crates.' },
+    });
+    fireEvent.change(screen.getByLabelText(/price/i), { target: { value: '64' } });
+    fireEvent.change(screen.getByLabelText(/stock quantity/i), { target: { value: '20' } });
+
+    const categoryTrigger = screen.getByLabelText(/^category$/i);
+    fireEvent.click(categoryTrigger);
+    fireEvent.click(screen.getByRole('option', { name: /\+ Custom category/i }));
+
+    // Custom inputs appear cleanly inside the dialog
+    const customCatInput = await screen.findByLabelText(/new category name/i);
+    const customDescInput = screen.getByLabelText(/category description/i);
+
+    // Invalid short name blocks submit client-side
+    fireEvent.change(customCatInput, { target: { value: 'A' } });
+    fireEvent.click(screen.getByRole('button', { name: /create product/i }));
+    expect(await screen.findByText(/category name must be between 2 and 80 characters/i)).toBeInTheDocument();
+    expect(lastCategoryCreate).toBeNull();
+
+    // Valid custom category creates category first then submits product with its new _id
+    fireEvent.change(customCatInput, { target: { value: 'Cold Chain Bins' } });
+    fireEvent.change(customDescInput, { target: { value: 'Temperature-controlled bins' } });
+    fireEvent.click(screen.getByRole('button', { name: /create product/i }));
+
+    await waitFor(() => {
+      expect(lastCategoryCreate).toEqual({
+        name: 'Cold Chain Bins',
+        description: 'Temperature-controlled bins',
+      });
+      expect(lastProductMultipartBody).toContain('65f1a0000000000000000009');
+      expect(lastProductMultipartBody).toContain('Insulated Gel Cooler');
+      expect(swalSpy).toHaveBeenCalledWith(expect.objectContaining({ icon: 'success' }));
     });
   });
 });

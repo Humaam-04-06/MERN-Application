@@ -15,9 +15,12 @@ import { Button } from '../../components/ui/Button.jsx';
 import { Dialog, DialogContent } from '../../components/ui/Dialog.jsx';
 import { Input } from '../../components/ui/Input.jsx';
 import { ProductImage } from '../../components/ui/ProductImage.jsx';
+import { Select } from '../../components/ui/Select.jsx';
 import {
+  CUSTOM_CATEGORY_VALUE,
   buildProductFormData,
   extractAdminError,
+  optimizeProductImageFile,
   validateProductForm,
   validateProductImageFile,
 } from '../../lib/adminValidation.js';
@@ -32,6 +35,8 @@ const INITIAL_PRODUCT_FORM = {
   price: '',
   stock: '',
   category: '',
+  customCategoryName: '',
+  customCategoryDescription: '',
   isActive: true,
 };
 
@@ -144,6 +149,8 @@ export function AdminProductsPage() {
       price: String(product.price ?? ''),
       stock: String(product.stock ?? ''),
       category: product.category?._id || product.category || '',
+      customCategoryName: '',
+      customCategoryDescription: '',
       isActive: product.isActive !== false,
     });
     setFieldErrors({});
@@ -175,6 +182,8 @@ export function AdminProductsPage() {
 
   const invalidateCatalogCaches = async () => {
     await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['categories'] }),
+      queryClient.invalidateQueries({ queryKey: ['admin-categories'] }),
       queryClient.invalidateQueries({ queryKey: ['admin-products'] }),
       queryClient.invalidateQueries({ queryKey: ['products'] }),
       queryClient.invalidateQueries({ queryKey: ['landing-products'] }),
@@ -191,17 +200,61 @@ export function AdminProductsPage() {
     const validation = validateProductForm(formState, imageFile);
     if (!validation.isValid) {
       setFieldErrors(validation.errors);
-      const firstKey = ['name', 'description', 'price', 'stock', 'category', 'image'].find(
-        (key) => validation.errors[key]
-      );
+      const firstKey = [
+        'name',
+        'description',
+        'price',
+        'stock',
+        'category',
+        'customCategoryName',
+        'customCategoryDescription',
+        'image',
+      ].find((key) => validation.errors[key]);
       if (firstKey) fieldRefs.current[firstKey]?.focus();
       return;
     }
     setFieldErrors({});
 
-    const payload = buildProductFormData(validation.clean, imageFile);
     setSubmitting(true);
     try {
+      let resolvedCategoryId = validation.clean.category;
+      if (validation.clean.isCustomCategory) {
+        try {
+          const catRes = await api.post('/categories', validation.clean.customCategory);
+          const createdCategory = catRes.data?.category;
+          if (!createdCategory?._id) {
+            throw new Error('Missing created category ID');
+          }
+          resolvedCategoryId = createdCategory._id;
+          queryClient.setQueryData(['categories'], (prev = []) =>
+            prev.some((c) => c._id === createdCategory._id)
+              ? prev
+              : [...prev, createdCategory].sort((a, b) => a.name.localeCompare(b.name))
+          );
+          setFormState((prev) => ({
+            ...prev,
+            category: createdCategory._id,
+            customCategoryName: '',
+            customCategoryDescription: '',
+          }));
+        } catch (catErr) {
+          const message = extractAdminError(catErr, 'Could not create custom category.');
+          if (catErr?.response?.status === 409) {
+            setFieldErrors((prev) => ({ ...prev, customCategoryName: message }));
+            requestAnimationFrame(() => fieldRefs.current.customCategoryName?.focus());
+          } else {
+            setFormServerError(message);
+            requestAnimationFrame(() => formErrorRef.current?.focus());
+          }
+          return;
+        }
+      }
+
+      const preparedImage = imageFile ? await optimizeProductImageFile(imageFile) : null;
+      const payload = buildProductFormData(
+        { ...validation.clean, category: resolvedCategoryId },
+        preparedImage
+      );
       if (editingProduct) {
         await api.patch(`/products/${encodeURIComponent(String(editingProduct._id))}`, payload);
       } else {
@@ -297,35 +350,33 @@ export function AdminProductsPage() {
             />
           </div>
 
-          <select
+          <Select
             aria-label="Filter by category"
             value={categoryFilter}
+            className="sm:w-52"
+            options={[
+              { value: '', label: 'All categories' },
+              ...categories.map((cat) => ({ value: cat._id, label: cat.name })),
+            ]}
             onChange={(e) => {
               setCategoryFilter(e.target.value);
               setPage(1);
             }}
-            className="h-10 rounded-[var(--radius-md)] border border-border bg-surface px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            <option value="">All categories</option>
-            {categories.map((cat) => (
-              <option key={cat._id} value={cat._id}>
-                {cat.name}
-              </option>
-            ))}
-          </select>
+          />
 
-          <select
+          <Select
             aria-label="Filter by visibility"
             value={visibilityFilter}
+            className="sm:w-52"
+            options={[
+              { value: 'all', label: 'All (including hidden)' },
+              { value: 'active', label: 'Active storefront only' },
+            ]}
             onChange={(e) => {
               setVisibilityFilter(e.target.value);
               setPage(1);
             }}
-            className="h-10 rounded-[var(--radius-md)] border border-border bg-surface px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            <option value="all">All (including hidden)</option>
-            <option value="active">Active storefront only</option>
-          </select>
+          />
         </div>
 
         {pageError && (
@@ -604,7 +655,7 @@ export function AdminProductsPage() {
               <label htmlFor="product-category" className="mb-1 block text-xs font-medium text-ink">
                 Category
               </label>
-              <select
+              <Select
                 ref={(el) => {
                   fieldRefs.current.category = el;
                 }}
@@ -613,23 +664,114 @@ export function AdminProductsPage() {
                 disabled={submitting}
                 aria-invalid={fieldErrors.category ? 'true' : undefined}
                 aria-describedby={fieldErrors.category ? 'product-category-error' : undefined}
+                options={[
+                  { value: '', label: 'Select a category' },
+                  ...categories.map((cat) => ({ value: cat._id, label: cat.name })),
+                  { value: CUSTOM_CATEGORY_VALUE, label: '+ Custom category...', accent: true },
+                ]}
                 onChange={(e) => {
-                  setFormState((p) => ({ ...p, category: e.target.value }));
-                  if (fieldErrors.category) setFieldErrors((p) => ({ ...p, category: undefined }));
+                  const nextCategory = e.target.value;
+                  setFormState((p) => ({ ...p, category: nextCategory }));
+                  if (fieldErrors.category || fieldErrors.customCategoryName) {
+                    setFieldErrors((p) => ({
+                      ...p,
+                      category: undefined,
+                      customCategoryName: undefined,
+                      customCategoryDescription: undefined,
+                    }));
+                  }
                 }}
-                className="h-10 w-full rounded-[var(--radius-md)] border border-border bg-surface px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                <option value="">Select a category</option>
-                {categories.map((cat) => (
-                  <option key={cat._id} value={cat._id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
+              />
               {fieldErrors.category && (
                 <p id="product-category-error" className="mt-1 text-xs text-danger">
                   {fieldErrors.category}
                 </p>
+              )}
+
+              {formState.category === CUSTOM_CATEGORY_VALUE && (
+                <div className="mt-3 space-y-2.5 rounded-[var(--radius-md)] border border-primary/30 bg-surface-muted/50 p-3">
+                  <div>
+                    <label
+                      htmlFor="product-custom-category"
+                      className="mb-1 block text-xs font-medium text-ink"
+                    >
+                      New category name
+                    </label>
+                    <Input
+                      ref={(el) => {
+                        fieldRefs.current.customCategoryName = el;
+                      }}
+                      id="product-custom-category"
+                      placeholder="e.g. Cold Chain Bins"
+                      value={formState.customCategoryName}
+                      disabled={submitting}
+                      aria-invalid={fieldErrors.customCategoryName ? 'true' : undefined}
+                      aria-describedby={
+                        fieldErrors.customCategoryName
+                          ? 'product-custom-category-error'
+                          : undefined
+                      }
+                      onChange={(e) => {
+                        setFormState((p) => ({ ...p, customCategoryName: e.target.value }));
+                        if (fieldErrors.customCategoryName) {
+                          setFieldErrors((p) => ({ ...p, customCategoryName: undefined }));
+                        }
+                      }}
+                    />
+                    {fieldErrors.customCategoryName && (
+                      <p
+                        id="product-custom-category-error"
+                        className="mt-1 text-xs text-danger"
+                      >
+                        {fieldErrors.customCategoryName}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="product-custom-category-desc"
+                      className="mb-1 block text-xs font-medium text-ink"
+                    >
+                      Category description (optional)
+                    </label>
+                    <Input
+                      ref={(el) => {
+                        fieldRefs.current.customCategoryDescription = el;
+                      }}
+                      id="product-custom-category-desc"
+                      placeholder="Short note about this category"
+                      value={formState.customCategoryDescription}
+                      disabled={submitting}
+                      aria-invalid={fieldErrors.customCategoryDescription ? 'true' : undefined}
+                      aria-describedby={
+                        fieldErrors.customCategoryDescription
+                          ? 'product-custom-category-desc-error'
+                          : undefined
+                      }
+                      onChange={(e) => {
+                        setFormState((p) => ({
+                          ...p,
+                          customCategoryDescription: e.target.value,
+                        }));
+                        if (fieldErrors.customCategoryDescription) {
+                          setFieldErrors((p) => ({
+                            ...p,
+                            customCategoryDescription: undefined,
+                          }));
+                        }
+                      }}
+                    />
+                    {fieldErrors.customCategoryDescription && (
+                      <p
+                        id="product-custom-category-desc-error"
+                        className="mt-1 text-xs text-danger"
+                      >
+                        {fieldErrors.customCategoryDescription}
+                      </p>
+                    )}
+                  </div>
+                </div>
               )}
             </div>
 

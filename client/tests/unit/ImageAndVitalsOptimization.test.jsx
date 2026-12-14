@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ProductImage } from '../../src/components/ui/ProductImage.jsx';
 import { optimizeImageDelivery } from '../../src/lib/optimizeImage.js';
+import { sanitizeImageUrl } from '../../src/lib/sanitizeUrl.js';
 import { initWebVitals } from '../../src/lib/webVitals.js';
 
 describe('Image delivery, Cloudinary transforms & Core Web Vitals (unit)', () => {
@@ -26,6 +27,12 @@ describe('Image delivery, Cloudinary transforms & Core Web Vitals (unit)', () =>
       sourceType: undefined,
       fallbackSrc: '',
     });
+
+    const safeInlinePng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    expect(sanitizeImageUrl(safeInlinePng)).toBe(safeInlinePng);
+    expect(sanitizeImageUrl('data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=')).toBe('');
+    expect(sanitizeImageUrl('data:text/html,<script>alert(1)</script>')).toBe('');
 
     const { container } = render(
       <ProductImage imageUrl="/catalog/olive-tote.jpg" name="Olive Tote" />

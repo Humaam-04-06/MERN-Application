@@ -320,8 +320,10 @@ describe('Phase P5b AdminOrdersPage & AdminUsersPage (unit)', () => {
     fireEvent.click(updateBtn);
 
     const statusSelect = await screen.findByLabelText(/next status/i);
-    expect(statusSelect).toHaveValue('Processing');
-    fireEvent.change(statusSelect, { target: { value: 'Shipped' } });
+    expect(statusSelect).toHaveAttribute('role', 'combobox');
+    expect(statusSelect).toHaveTextContent('Processing');
+    fireEvent.click(statusSelect);
+    fireEvent.click(screen.getByRole('option', { name: 'Shipped' }));
     fireEvent.change(screen.getByLabelText(/status note/i), {
       target: { value: 'Dispatched via carrier' },
     });
@@ -349,7 +351,8 @@ describe('Phase P5b AdminOrdersPage & AdminUsersPage (unit)', () => {
     fireEvent.click(updateBtn);
 
     const statusSelect = await screen.findByLabelText(/next status/i);
-    fireEvent.change(statusSelect, { target: { value: 'Cancelled' } });
+    fireEvent.click(statusSelect);
+    fireEvent.click(screen.getByRole('option', { name: 'Cancelled' }));
     fireEvent.click(screen.getByRole('button', { name: /save status/i }));
 
     await waitFor(() => {

@@ -2,6 +2,56 @@ import { OBJECT_ID_PATTERN } from './orderValidation.js';
 
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 export const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+export const CUSTOM_CATEGORY_VALUE = '__custom__';
+const INLINE_OPTIMIZE_THRESHOLD_BYTES = 380 * 1024;
+
+/** Optimizes large >380KB uploaded images via canvas WebP/JPEG resize when supported by the browser. */
+export async function optimizeProductImageFile(file) {
+  if (
+    !file ||
+    file.size <= INLINE_OPTIMIZE_THRESHOLD_BYTES ||
+    typeof document === 'undefined' ||
+    typeof createImageBitmap !== 'function'
+  ) {
+    return file;
+  }
+
+  try {
+    const bitmap = await createImageBitmap(file);
+    const maxDim = 960;
+    const scale = Math.min(1, maxDim / Math.max(bitmap.width || 1, bitmap.height || 1));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      bitmap.close?.();
+      return file;
+    }
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close?.();
+
+    const encode = (mime, quality) =>
+      new Promise((resolve) => canvas.toBlob(resolve, mime, quality));
+
+    let blob = await encode('image/webp', 0.84);
+    if (!blob || blob.size === 0 || !ALLOWED_IMAGE_MIMES.has(blob.type)) {
+      blob = await encode('image/jpeg', 0.86);
+    }
+
+    if (blob && blob.size > 0 && blob.size < file.size) {
+      const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+      const baseName = (file.name || 'product').replace(/\.[^.]+$/, '');
+      return new File([blob], `${baseName}.${ext}`, { type: blob.type });
+    }
+  } catch {
+    return file;
+  }
+  return file;
+}
 
 /** Extracts safe user-readable error text from admin API responses. */
 export function extractAdminError(error, fallback) {
@@ -71,7 +121,21 @@ export function validateProductForm(raw = {}, imageFile = null) {
   if (stockStr === '' || !Number.isInteger(stockNum) || stockNum < 0) {
     errors.stock = 'Stock quantity must be a whole number 0 or greater.';
   }
-  if (!OBJECT_ID_PATTERN.test(category)) {
+  const isCustomCategory = category === CUSTOM_CATEGORY_VALUE;
+  let customCategory = null;
+  if (isCustomCategory) {
+    const catCheck = validateCategoryForm({
+      name: raw.customCategoryName,
+      description: raw.customCategoryDescription,
+    });
+    if (catCheck.errors.name) {
+      errors.customCategoryName = catCheck.errors.name;
+    }
+    if (catCheck.errors.description) {
+      errors.customCategoryDescription = catCheck.errors.description;
+    }
+    customCategory = catCheck.clean;
+  } else if (!OBJECT_ID_PATTERN.test(category)) {
     errors.category = 'Select a valid category.';
   }
 
@@ -89,6 +153,8 @@ export function validateProductForm(raw = {}, imageFile = null) {
       price: priceNum,
       stock: stockNum,
       category,
+      isCustomCategory,
+      customCategory,
       isActive,
     },
   };

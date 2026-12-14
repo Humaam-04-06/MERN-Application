@@ -14,6 +14,7 @@ import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Dialog, DialogContent } from '../../components/ui/Dialog.jsx';
 import { Input } from '../../components/ui/Input.jsx';
+import { Select } from '../../components/ui/Select.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { extractAdminError } from '../../lib/adminValidation.js';
 import { api } from '../../lib/api.js';
@@ -278,9 +279,15 @@ export function AdminUsersPage() {
             />
           </div>
 
-          <select
+          <Select
             aria-label="Filter by role"
             value={roleFilter}
+            className="sm:w-44"
+            options={[
+              { value: '', label: 'All roles' },
+              { value: 'user', label: 'Customers' },
+              { value: 'admin', label: 'Admins' },
+            ]}
             onChange={(e) => {
               const value = e.target.value;
               setSearchParams((prev) => {
@@ -291,16 +298,17 @@ export function AdminUsersPage() {
                 return next;
               });
             }}
-            className="h-10 rounded-[var(--radius-md)] border border-border bg-surface px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            <option value="">All roles</option>
-            <option value="user">Customers</option>
-            <option value="admin">Admins</option>
-          </select>
+          />
 
-          <select
+          <Select
             aria-label="Filter by account status"
             value={activeFilter}
+            className="sm:w-48"
+            options={[
+              { value: '', label: 'All statuses' },
+              { value: 'active', label: 'Active only' },
+              { value: 'inactive', label: 'Deactivated only' },
+            ]}
             onChange={(e) => {
               const value = e.target.value;
               setSearchParams((prev) => {
@@ -311,12 +319,7 @@ export function AdminUsersPage() {
                 return next;
               });
             }}
-            className="h-10 rounded-[var(--radius-md)] border border-border bg-surface px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            <option value="">All statuses</option>
-            <option value="active">Active only</option>
-            <option value="inactive">Deactivated only</option>
-          </select>
+          />
         </div>
 
         <p role="status" aria-live="polite" className="sr-only">

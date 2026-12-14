@@ -264,7 +264,9 @@ describe('Phase P2 Product Catalog & Detail Pages (unit)', () => {
     expect(screen.getByText('1 person purchased')).toBeInTheDocument();
 
     const sortSelect = screen.getByLabelText(/sort products/i);
-    fireEvent.change(sortSelect, { target: { value: 'popular:desc' } });
+    expect(sortSelect).toHaveAttribute('role', 'combobox');
+    fireEvent.click(sortSelect);
+    fireEvent.click(screen.getByRole('option', { name: /most purchased/i }));
 
     await waitFor(() => {
       expect(lastSort).toEqual({ sortBy: 'popular', sortOrder: 'desc' });

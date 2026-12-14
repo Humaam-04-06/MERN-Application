@@ -156,6 +156,8 @@ describe('Mongoose schema validation rules (unit)', () => {
       '/catalog/../../secret.jpg',
       '//catalog/olive-tote.jpg',
       '/catalog/olive-tote.jpg?x=1',
+      'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+      'data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==',
     ]) {
       const badLocal = new Product({
         name: 'Bad Path',
@@ -167,6 +169,16 @@ describe('Mongoose schema validation rules (unit)', () => {
       });
       expect((await getValidationErrors(badLocal)).imageUrl).toBeDefined();
     }
+
+    const safeInlinePng = new Product({
+      name: 'Inline Crate',
+      description: 'Valid inline PNG preview',
+      price: 25,
+      stock: 4,
+      category: new mongoose.Types.ObjectId(),
+      imageUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    });
+    expect(await getValidationErrors(safeInlinePng)).toBeNull();
   });
 
   it('rejects Order when totalAmount does not match items sum and supports statusHistory.changedBy', async () => {

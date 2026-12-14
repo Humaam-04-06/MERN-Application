@@ -513,4 +513,69 @@ describe('Phase 5 Categories, Products & Secure Image Upload (integration)', () 
       .expect(200);
     expect(adminProds.headers['cache-control']).toBe('private, no-store');
   });
+
+  it('stores validated PNG product image inline when Cloudinary storage is unconfigured and blocks oversized inline files', async () => {
+    const envNoCloud = parseEnv({
+      NODE_ENV: 'test',
+      PORT: '5000',
+      MONGODB_URI: TEST_MONGODB_URI,
+      CLIENT_URL: 'http://localhost:5173',
+      JWT_SECRET: 'catalog-integration-jwt-secret-32-chars!!',
+      JWT_EXPIRES_IN: '1d',
+      CSRF_SECRET: 'catalog-integration-csrf-secret-32-chars!',
+      MFA_ENCRYPTION_KEY: 'catalog-integration-mfa-key-32-chars!!',
+      RATE_LIMIT_MAX: '200',
+    });
+    const logger = createLogger({ stream: new PassThrough(), level: 'silent' });
+    const appNoCloud = createApp({
+      envConfig: envNoCloud,
+      logger,
+      mailer: {
+        sendVerificationEmail: async () => {},
+        sendVerificationConfirmedEmail: async () => {},
+        sendPasswordResetEmail: async () => {},
+        sendPasswordChangedEmail: async () => {},
+        sendMfaOtpEmail: async () => {},
+        sendOrderConfirmationEmail: async () => {},
+        sendOrderStatusUpdateEmail: async () => {},
+      },
+    });
+
+    const cat = await Category.create({ name: 'Cold Storage' });
+    const admin = await loginAs(appNoCloud, 'admin@example.com', 'StrongPassword1');
+
+    const created = await request(appNoCloud)
+      .post('/api/products')
+      .set('Cookie', admin.cookies)
+      .set('X-CSRF-Token', admin.csrfToken)
+      .field('name', 'Thermal Crate')
+      .field('description', 'Insulated shipping bin without Cloudinary credentials.')
+      .field('price', '79.5')
+      .field('stock', '14')
+      .field('category', cat._id.toString())
+      .attach('image', VALID_PNG_BUFFER, 'thermal.png')
+      .expect(201);
+
+    expect(created.body.product.imageUrl).toMatch(/^data:image\/png;base64,/);
+
+    // Oversized > 750 KB PNG when Cloudinary is unconfigured fails clearly with 422
+    const bigPngHeader = Buffer.from(
+      '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489',
+      'hex'
+    );
+    const oversizedPng = Buffer.concat([bigPngHeader, Buffer.alloc(760 * 1024, 0x41)]);
+    const bigRes = await request(appNoCloud)
+      .post('/api/products')
+      .set('Cookie', admin.cookies)
+      .set('X-CSRF-Token', admin.csrfToken)
+      .field('name', 'Too Big Crate')
+      .field('description', 'Exceeds inline storage cap.')
+      .field('price', '20')
+      .field('stock', '5')
+      .field('category', cat._id.toString())
+      .attach('image', oversizedPng, 'huge.png')
+      .expect(422);
+
+    expect(bigRes.body.error.code).toBe('IMAGE_TOO_LARGE');
+  });
 });

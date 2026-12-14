@@ -5,7 +5,37 @@ import { Order } from '../../models/Order.js';
 import { Product } from '../../models/Product.js';
 import { buildProductFilter } from './product.query.js';
 
+const MAX_INLINE_PRODUCT_BYTES = 750 * 1024;
+
 export function createProductService({ imageStorage, logger }) {
+  async function storeProductImage(validatedImage) {
+    if (!validatedImage) {
+      return { imageUrl: '', imagePublicId: '' };
+    }
+
+    if (
+      imageStorage?.isConfigured !== false &&
+      typeof imageStorage?.uploadImage === 'function'
+    ) {
+      return imageStorage.uploadImage(validatedImage.buffer, {
+        mime: validatedImage.mime,
+        ext: validatedImage.ext,
+      });
+    }
+
+    if (validatedImage.buffer.length > MAX_INLINE_PRODUCT_BYTES) {
+      throw new AppError(
+        422,
+        'IMAGE_TOO_LARGE',
+        'Image file exceeds 750 KB limit when Cloudinary storage is not configured'
+      );
+    }
+
+    return {
+      imageUrl: `data:${validatedImage.mime};base64,${validatedImage.buffer.toString('base64')}`,
+      imagePublicId: '',
+    };
+  }
   async function getPurchaseStatsByProductIds(productIds) {
     const statsMap = new Map();
     if (!Array.isArray(productIds) || productIds.length === 0) {
@@ -165,10 +195,7 @@ export function createProductService({ imageStorage, logger }) {
 
     let uploaded = { imageUrl: '', imagePublicId: '' };
     if (validatedImage) {
-      uploaded = await imageStorage.uploadImage(validatedImage.buffer, {
-        mime: validatedImage.mime,
-        ext: validatedImage.ext,
-      });
+      uploaded = await storeProductImage(validatedImage);
     }
 
     try {
@@ -201,10 +228,7 @@ export function createProductService({ imageStorage, logger }) {
     const oldPublicId = product.imagePublicId;
     let newUpload = null;
     if (validatedImage) {
-      newUpload = await imageStorage.uploadImage(validatedImage.buffer, {
-        mime: validatedImage.mime,
-        ext: validatedImage.ext,
-      });
+      newUpload = await storeProductImage(validatedImage);
     }
 
     Object.assign(product, data);

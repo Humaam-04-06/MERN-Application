@@ -18,6 +18,7 @@ import {
 } from '../../components/orders/OrderStatusBadge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Dialog, DialogContent } from '../../components/ui/Dialog.jsx';
+import { Select } from '../../components/ui/Select.jsx';
 import { Input } from '../../components/ui/Input.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import {
@@ -642,25 +643,22 @@ export function AdminOrdersPage() {
                 <label htmlFor="admin-next-status" className="mb-1 block text-xs font-medium text-ink">
                   Next status
                 </label>
-                <select
+                <Select
                   ref={nextStatusRef}
                   id="admin-next-status"
                   value={nextStatus}
                   disabled={updatingStatus}
                   aria-invalid={Boolean(statusErrors.status) || undefined}
                   aria-describedby={statusErrors.status ? 'admin-next-status-error' : undefined}
+                  options={getAllowedOrderTransitions(statusOrder.status).map((st) => ({
+                    value: st,
+                    label: st,
+                  }))}
                   onChange={(e) => {
                     setNextStatus(e.target.value);
                     if (statusErrors.status) setStatusErrors((p) => ({ ...p, status: undefined }));
                   }}
-                  className="h-10 w-full rounded-[var(--radius-md)] border border-border bg-surface px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                >
-                  {getAllowedOrderTransitions(statusOrder.status).map((st) => (
-                    <option key={st} value={st}>
-                      {st}
-                    </option>
-                  ))}
-                </select>
+                />
                 {statusErrors.status && (
                   <p id="admin-next-status-error" className="mt-1 text-xs text-danger">
                     {statusErrors.status}

@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../components/ui/Button.jsx';
 import { ProductTiltedCard } from '../components/ui/ProductTiltedCard.jsx';
+import { Select } from '../components/ui/Select.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { api } from '../lib/api.js';
 import { formatPrice, formatPurchaseCount } from '../lib/formatters.js';
@@ -277,23 +278,18 @@ export function ProductsPage() {
             <label htmlFor="catalog-sort" className="sr-only">
               Sort products
             </label>
-            <select
+            <Select
               id="catalog-sort"
               value={sortMeta.value}
+              options={SORT_OPTIONS}
+              triggerClassName="h-11 px-3.5"
               onChange={(e) =>
                 updateParams((next) => {
                   next.set('sort', e.target.value);
                   next.delete('page');
                 })
               }
-              className="h-11 w-full rounded-[var(--radius-md)] border border-border bg-surface px-3.5 text-sm text-ink focus-visible:border-primary focus-visible:outline-none"
-            >
-              {SORT_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           <label className="inline-flex h-11 cursor-pointer items-center gap-2.5 rounded-[var(--radius-md)] border border-border bg-surface px-4 text-sm text-ink select-none">

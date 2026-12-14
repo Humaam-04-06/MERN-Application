@@ -26,12 +26,18 @@ function isPrivateOrLocalHostname(hostname) {
 }
 
 const SAFE_LOCAL_CATALOG_PATH = /^\/catalog\/[a-z0-9-]+\.(?:jpg|jpeg|png|webp)$/i;
+const SAFE_DATA_IMAGE_URI = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i;
+const MAX_PRODUCT_IMAGE_URL_LENGTH = 1_100_000;
 
 function isSafeImageUrl(value) {
   if (value === '' || value === undefined) return true;
-  if (SAFE_LOCAL_CATALOG_PATH.test(String(value).trim())) return true;
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (trimmed.length > MAX_PRODUCT_IMAGE_URL_LENGTH) return false;
+  if (SAFE_DATA_IMAGE_URI.test(trimmed)) return true;
+  if (SAFE_LOCAL_CATALOG_PATH.test(trimmed)) return true;
   try {
-    const parsed = new URL(value);
+    const parsed = new URL(trimmed);
     if (parsed.protocol !== 'https:') return false;
     return !isPrivateOrLocalHostname(parsed.hostname);
   } catch {

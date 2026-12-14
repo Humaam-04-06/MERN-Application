@@ -6,17 +6,20 @@ import { User } from '../../models/User.js';
 import {
   decryptSecret,
   encryptSecret,
-  generateNumericOtp,
   generateOpaqueToken,
   hashPassword,
   hashToken,
   verifyPassword,
 } from '../../utils/crypto.js';
 import { signAuthToken, verifyAuthToken } from '../../utils/jwt.js';
+import {
+  applyMfaTotpConfirmedTransition,
+  applyMfaTotpPendingTransition,
+  initiateMfaChallenge,
+} from './mfa.state.js';
 
 const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TTL_MS = 30 * 60 * 1000;
-const MFA_OTP_TTL_MS = 10 * 60 * 1000;
 const MAX_MFA_ATTEMPTS = 5;
 const DUMMY_BCRYPT_HASH =
   '$2b$12$CwTycUXWue0Thq9StjUM0uJ8hY4x6nM6iS1X/gG9yY8Q/9g4T2RHe';
@@ -167,7 +170,7 @@ export function createAuthService({ envConfig, mailer }) {
   }
 
   async function login({ email, password }, res) {
-    const user = await User.findOne({ email }).select('+passwordHash');
+    const user = await User.findOne({ email }).select('+passwordHash +mfaTotpSecret');
     // Always execute bcrypt compare to prevent timing-based email enumeration
     const hashToCheck = user?.passwordHash || DUMMY_BCRYPT_HASH;
     const passwordOk = await verifyPassword(password, hashToCheck);
@@ -188,22 +191,14 @@ export function createAuthService({ envConfig, mailer }) {
       );
     }
 
-    if (user.mfaEnabled && user.mfaMethod !== 'none') {
-      if (user.mfaMethod === 'email') {
-        const otp = generateNumericOtp(6);
-        user.mfaOtpHash = hashToken(otp);
-        user.mfaOtpExpires = new Date(Date.now() + MFA_OTP_TTL_MS);
-        user.mfaOtpAttempts = 0;
-        await user.save();
-
-        await mailer.sendMfaOtpEmail({ to: user.email, name: user.name, otp });
-      } else {
-        user.mfaOtpAttempts = 0;
-        await user.save();
-      }
-
-      setMfaCookie(res, user);
-      return { mfaRequired: true, mfaMethod: user.mfaMethod };
+    const challenge = await initiateMfaChallenge({
+      user,
+      res,
+      setMfaCookie,
+      mailer,
+    });
+    if (challenge.mfaRequired) {
+      return challenge;
     }
 
     setAccessCookie(res, user);
@@ -303,9 +298,10 @@ export function createAuthService({ envConfig, mailer }) {
     }
 
     const secret = generateSecret();
-    user.mfaTotpSecret = encryptSecret(secret, envConfig.MFA_ENCRYPTION_KEY);
-    user.mfaOtpAttempts = 0;
-    user.mfaLastTotpStep = -1;
+    applyMfaTotpPendingTransition(
+      user,
+      encryptSecret(secret, envConfig.MFA_ENCRYPTION_KEY)
+    );
     await user.save();
 
     const otpauthUri = generateURI({
@@ -346,10 +342,7 @@ export function createAuthService({ envConfig, mailer }) {
       throw new AppError(400, 'INVALID_TOTP_CODE', 'Invalid authenticator code');
     }
 
-    claimed.mfaEnabled = true;
-    claimed.mfaMethod = 'totp';
-    claimed.mfaOtpAttempts = 0;
-    claimed.mfaLastTotpStep = step;
+    applyMfaTotpConfirmedTransition(claimed, step);
     await claimed.save();
     return { mfaEnabled: true, mfaMethod: 'totp' };
   }

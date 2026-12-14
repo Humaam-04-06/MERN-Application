@@ -1,9 +1,9 @@
 import crypto from 'node:crypto';
 import { isSafePublicHttpsUrl, User } from '../../models/User.js';
-import { generateNumericOtp, hashToken } from '../../utils/crypto.js';
 import { signAuthToken, verifyAuthToken } from '../../utils/jwt.js';
+import { applyOAuthProviderAvatarSync } from '../users/avatar.state.js';
+import { initiateMfaChallenge } from './mfa.state.js';
 
-const MFA_OTP_TTL_MS = 10 * 60 * 1000;
 const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 const OUTBOUND_TIMEOUT_MS = 8_000;
 const VALID_PROVIDERS = new Set(['google', 'github']);
@@ -326,10 +326,10 @@ export function createOAuthService({ envConfig, authService, mailer, logger, fet
     const providerField = provider === 'google' ? 'googleId' : 'githubId';
     let user =
       (await User.findOne({ [providerField]: identity.providerId }).select(
-        '+passwordHash +googleId +githubId'
+        '+passwordHash +googleId +githubId +mfaTotpSecret'
       )) ||
       (await User.findOne({ email: identity.email }).select(
-        '+passwordHash +googleId +githubId'
+        '+passwordHash +googleId +githubId +mfaTotpSecret'
       ));
 
     let shouldSendWelcome = false;
@@ -346,11 +346,12 @@ export function createOAuthService({ envConfig, authService, mailer, logger, fet
         user[providerField] = identity.providerId;
         dirty = true;
       }
-      if (identity.avatarUrl && user.oauthAvatarUrl !== identity.avatarUrl) {
-        user.oauthAvatarUrl = identity.avatarUrl;
-        if (user.avatarSource === provider) {
-          user.avatarUrl = identity.avatarUrl;
-        }
+      if (
+        applyOAuthProviderAvatarSync(user, {
+          provider,
+          avatarUrl: identity.avatarUrl,
+        })
+      ) {
         dirty = true;
       }
       if (!user.isVerified) {
@@ -398,23 +399,16 @@ export function createOAuthService({ envConfig, authService, mailer, logger, fet
       }
     }
 
-    if (user.mfaEnabled && user.mfaMethod !== 'none') {
-      if (user.mfaMethod === 'email') {
-        const otp = generateNumericOtp(6);
-        user.mfaOtpHash = hashToken(otp);
-        user.mfaOtpExpires = new Date(Date.now() + MFA_OTP_TTL_MS);
-        user.mfaOtpAttempts = 0;
-        await user.save();
-        await mailer.sendMfaOtpEmail({ to: user.email, name: user.name, otp });
-      } else {
-        user.mfaOtpAttempts = 0;
-        await user.save();
-      }
-
-      authService.setMfaCookie(res, user);
+    const challenge = await initiateMfaChallenge({
+      user,
+      res,
+      setMfaCookie: authService.setMfaCookie,
+      mailer,
+    });
+    if (challenge.mfaRequired) {
       return res.redirect(
         302,
-        `${primaryClientOrigin}/login?mfa=pending&method=${encodeURIComponent(user.mfaMethod)}`
+        `${primaryClientOrigin}/login?mfa=pending&method=${encodeURIComponent(challenge.mfaMethod)}`
       );
     }
 

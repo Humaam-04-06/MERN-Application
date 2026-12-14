@@ -1,4 +1,7 @@
 import mongoose from 'mongoose';
+import { isOAuthAvatarChoicePending } from '../modules/users/avatar.state.js';
+
+export { isOAuthAvatarChoicePending };
 
 const SENSITIVE_FIELDS = [
   'passwordHash',
@@ -71,16 +74,6 @@ function isValidAvatarUrl(value) {
 function isValidHttpsUrl(value) {
   if (value === '' || value === undefined) return true;
   return isSafePublicHttpsUrl(value, 500);
-}
-
-export function isOAuthAvatarChoicePending(user) {
-  return Boolean(
-    user &&
-      user.authProvider &&
-      user.authProvider !== 'local' &&
-      user.oauthAvatarUrl &&
-      (user.avatarSource || 'none') === 'none'
-  );
 }
 
 function stripSensitive(_doc, ret) {
@@ -213,6 +206,15 @@ const userSchema = new mongoose.Schema(
     toObject: { transform: stripSensitive },
   }
 );
+
+userSchema.pre('validate', function () {
+  if (this.mfaEnabled && this.mfaMethod === 'none') {
+    this.invalidate('mfaMethod', 'mfaMethod cannot be none when mfaEnabled is true');
+  }
+  if (!this.mfaEnabled && this.mfaMethod !== 'none') {
+    this.invalidate('mfaEnabled', 'mfaEnabled must be true when mfaMethod is active');
+  }
+});
 
 userSchema.index({ googleId: 1 }, { unique: true, sparse: true });
 userSchema.index({ githubId: 1 }, { unique: true, sparse: true });

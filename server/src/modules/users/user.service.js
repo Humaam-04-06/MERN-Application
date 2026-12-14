@@ -3,6 +3,12 @@ import { AppError } from '../../middleware/errorHandler.js';
 import { User } from '../../models/User.js';
 import { hashPassword, verifyPassword } from '../../utils/crypto.js';
 import { signAuthToken } from '../../utils/jwt.js';
+import { applyMfaPreferenceTransition } from '../auth/mfa.state.js';
+import {
+  applyCustomAvatarTransition,
+  applyDismissOrRemoveAvatarTransition,
+  applyProviderAvatarChoiceTransition,
+} from './avatar.state.js';
 
 const MAX_INLINE_AVATAR_BYTES = 512 * 1024;
 
@@ -73,7 +79,6 @@ export function createUserService({ envConfig, mailer, imageStorage, logger }) {
       throw new AppError(404, 'USER_NOT_FOUND', 'User not found');
     }
 
-    const oldPublicId = user.avatarPublicId;
     let nextAvatarUrl = '';
     let nextPublicId = '';
 
@@ -96,9 +101,10 @@ export function createUserService({ envConfig, mailer, imageStorage, logger }) {
       nextAvatarUrl = `data:${validatedImage.mime};base64,${validatedImage.buffer.toString('base64')}`;
     }
 
-    user.avatarUrl = nextAvatarUrl;
-    user.avatarPublicId = nextPublicId;
-    user.avatarSource = 'upload';
+    const { oldPublicId } = applyCustomAvatarTransition(user, {
+      nextAvatarUrl,
+      nextPublicId,
+    });
     try {
       await user.save();
     } catch (err) {
@@ -119,25 +125,15 @@ export function createUserService({ envConfig, mailer, imageStorage, logger }) {
       throw new AppError(404, 'USER_NOT_FOUND', 'User not found');
     }
 
-    if (choice === 'provider') {
-      if (!user.oauthAvatarUrl) {
-        throw new AppError(
-          400,
-          'OAUTH_AVATAR_UNAVAILABLE',
-          'No OAuth profile photo is available for this account'
-        );
-      }
-      const oldPublicId = user.avatarPublicId;
-      user.avatarUrl = user.oauthAvatarUrl;
-      user.avatarPublicId = '';
-      user.avatarSource = user.authProvider === 'github' ? 'github' : 'google';
-      await user.save();
-      await safeDeleteAvatar(oldPublicId);
-      return user.toJSON();
-    }
+    const { oldPublicId } =
+      choice === 'provider'
+        ? applyProviderAvatarChoiceTransition(user)
+        : applyDismissOrRemoveAvatarTransition(user, { clearUrl: false });
 
-    user.avatarSource = 'dismissed';
     await user.save();
+    if (choice === 'provider') {
+      await safeDeleteAvatar(oldPublicId);
+    }
     return user.toJSON();
   }
 
@@ -147,10 +143,7 @@ export function createUserService({ envConfig, mailer, imageStorage, logger }) {
       throw new AppError(404, 'USER_NOT_FOUND', 'User not found');
     }
 
-    const oldPublicId = user.avatarPublicId;
-    user.avatarUrl = '';
-    user.avatarPublicId = '';
-    user.avatarSource = 'dismissed';
+    const { oldPublicId } = applyDismissOrRemoveAvatarTransition(user, { clearUrl: true });
     await user.save();
     await safeDeleteAvatar(oldPublicId);
     return user.toJSON();
@@ -227,28 +220,7 @@ export function createUserService({ envConfig, mailer, imageStorage, logger }) {
       );
     }
 
-    if (!mfaEnabled) {
-      user.mfaEnabled = false;
-      user.mfaMethod = 'none';
-      user.mfaOtpHash = undefined;
-      user.mfaOtpExpires = undefined;
-      user.mfaOtpAttempts = 0;
-      user.mfaTotpSecret = undefined;
-      user.mfaLastTotpStep = -1;
-    } else if (mfaMethod === 'totp') {
-      if (!user.mfaTotpSecret) {
-        throw new AppError(
-          400,
-          'TOTP_NOT_INITIALIZED',
-          'Complete TOTP setup before enabling TOTP MFA'
-        );
-      }
-      user.mfaEnabled = true;
-      user.mfaMethod = 'totp';
-    } else {
-      user.mfaEnabled = true;
-      user.mfaMethod = 'email';
-    }
+    applyMfaPreferenceTransition(user, { mfaEnabled, mfaMethod });
 
     user.tokenVersion += 1;
     await user.save();

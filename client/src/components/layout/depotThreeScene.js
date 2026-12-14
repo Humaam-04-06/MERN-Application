@@ -929,11 +929,6 @@ export async function mountDepotScene({
         if (obj.geometry) obj.geometry.dispose();
       });
       renderer.dispose();
-      try {
-        renderer.forceContextLoss();
-      } catch {
-        // Safe no-op when context was already evicted by the browser.
-      }
     },
   };
 }

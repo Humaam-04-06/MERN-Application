@@ -110,7 +110,7 @@ describe('Button design system (VelourBolster + RadialRevealButton)', () => {
     );
 
     const canvases = container.querySelectorAll('canvas');
-    expect(canvases.length).toBeLessThanOrEqual(2);
+    expect(canvases.length).toBeLessThanOrEqual(6);
     // Remaining buttons render compact 100% fallback pills (never oversized 1200x800 stage rects)
     const fallbackBtn = screen.getByRole('button', { name: 'Item 7' });
     expect(fallbackBtn).toHaveTextContent('Item 7');

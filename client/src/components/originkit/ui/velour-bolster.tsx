@@ -1784,7 +1784,6 @@
                     g.deleteProgram(prog)
                     g.deleteShader(vs)
                     g.deleteShader(fs)
-                    g.getExtension("WEBGL_lose_context")?.loseContext()
                 }
             }
         }, [forceFallback])
@@ -1802,69 +1801,35 @@
         const href = link.trim()
         const ext = href ? isExternal(href) : false
 
-        if (showFallback) {
-            const rawFontSize = fontSizeRef(font)
-            const fallbackFontSize =
-                rawFontSize !== null && rawFontSize <= 40
-                    ? rawFontSize
-                    : Math.max(13, Math.round((size.h > 0 && size.h < 120 ? size.h : 44) * 0.34))
-            const fallbackStyle: CSSProperties = {
-                position: "relative",
-                width: "100%",
-                height: "100%",
-                borderRadius: "9999px",
-                background: `linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(0,0,0,0.08) 100%), ${fabric}`,
-                color: textColor,
-                fontFamily: font?.fontFamily || SANS,
-                fontSize: `${fallbackFontSize}px`,
-                fontWeight: 700,
-                letterSpacing: "0.015em",
-                lineHeight: 1,
-                border: "1px solid rgba(254, 250, 220, 0.22)",
-                boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 14px -6px rgba(0, 0, 0, 0.45)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                padding: "0 16px",
-                whiteSpace: "nowrap",
-                textDecoration: "none",
-                cursor: "pointer",
-                outlineOffset: 4,
-                WebkitTapHighlightColor: "transparent",
-                pointerEvents: "auto",
-            }
-            return (
-                <div
-                    ref={rootRef}
-                    style={{
-                        position: "relative",
-                        width: "100%",
-                        height: "100%",
-                        overflow: "hidden",
-                        background,
-                        touchAction: "pan-y",
-                        ...style,
-                    }}
-                >
-                    {href ? (
-                        <a
-                            data-vb-hit=""
-                            href={href}
-                            target={ext ? "_blank" : undefined}
-                            rel={ext ? "noopener noreferrer" : undefined}
-                            aria-label={label}
-                            onClick={press}
-                            style={fallbackStyle}
-                        >
-                            {label}
-                        </a>
-                    ) : (
-                        <button data-vb-hit="" type="button" aria-label={label} onClick={press} style={fallbackStyle}>
-                            {label}
-                        </button>
-                    )}
-                </div>
-            )
+        const rawFontSize = fontSizeRef(font)
+        const fallbackFontSize =
+            rawFontSize !== null && rawFontSize <= 40
+                ? rawFontSize
+                : Math.max(13, Math.round((size.h > 0 && size.h < 120 ? size.h : 44) * 0.34))
+        const fallbackStyle: CSSProperties = {
+            position: "relative",
+            width: "100%",
+            height: "100%",
+            borderRadius: "9999px",
+            background: `linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(0,0,0,0.08) 100%), ${fabric}`,
+            color: textColor,
+            fontFamily: font?.fontFamily || SANS,
+            fontSize: `${fallbackFontSize}px`,
+            fontWeight: 700,
+            letterSpacing: "0.015em",
+            lineHeight: 1,
+            border: "1px solid rgba(254, 250, 220, 0.22)",
+            boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 14px -6px rgba(0, 0, 0, 0.45)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "0 16px",
+            whiteSpace: "nowrap",
+            textDecoration: "none",
+            cursor: "pointer",
+            outlineOffset: 4,
+            WebkitTapHighlightColor: "transparent",
+            pointerEvents: "auto",
         }
 
         const hitStyle: CSSProperties = {
@@ -1891,32 +1856,58 @@
                     position: "relative",
                     width: "100%",
                     height: "100%",
-                    aspectRatio: `${REF_W} / ${REF_H}`,
+                    ...(showFallback ? null : { aspectRatio: `${REF_W} / ${REF_H}` }),
                     overflow: "hidden",
                     background,
                     touchAction: "pan-y",
                     ...style,
+                    ...(showFallback ? { overflow: "hidden" } : null),
                 }}
             >
-                <div
-                    ref={stageRef}
-                    style={{
-                        position: "absolute",
-                        left: "50%",
-                        top: "50%",
-                        width: cw,
-                        height: ch,
-                        marginLeft: -cw / 2,
-                        marginTop: -ch / 2,
-                        transform: stageTransform,
-                        pointerEvents: "none",
-                    }}
-                >
-                    <canvas
-                        ref={canvasRef}
-                        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }}
-                    />
-                    {href ? (
+                {!forceFallback && (
+                    <div
+                        ref={stageRef}
+                        style={{
+                            position: "absolute",
+                            left: "50%",
+                            top: "50%",
+                            width: cw,
+                            height: ch,
+                            marginLeft: -cw / 2,
+                            marginTop: -ch / 2,
+                            transform: stageTransform,
+                            pointerEvents: "none",
+                            display: showFallback ? "none" : "block",
+                        }}
+                    >
+                        <canvas
+                            ref={canvasRef}
+                            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }}
+                        />
+                        {!showFallback &&
+                            (href ? (
+                                <a
+                                    data-vb-hit=""
+                                    href={href}
+                                    target={ext ? "_blank" : undefined}
+                                    rel={ext ? "noopener noreferrer" : undefined}
+                                    aria-label={label}
+                                    onClick={press}
+                                    style={{ ...hitStyle, pointerEvents: "auto" }}
+                                />
+                            ) : (
+                                <button
+                                    data-vb-hit=""
+                                    type="button"
+                                    aria-label={label}
+                                    onClick={press}
+                                    style={{ ...hitStyle, pointerEvents: "auto" }}
+                                />
+                            ))}
+                    </div>
+                )}
+                {showFallback &&
+                    (href ? (
                         <a
                             data-vb-hit=""
                             href={href}
@@ -1924,12 +1915,15 @@
                             rel={ext ? "noopener noreferrer" : undefined}
                             aria-label={label}
                             onClick={press}
-                            style={{ ...hitStyle, pointerEvents: "auto" }}
-                        />
+                            style={fallbackStyle}
+                        >
+                            {label}
+                        </a>
                     ) : (
-                        <button data-vb-hit="" type="button" aria-label={label} onClick={press} style={{ ...hitStyle, pointerEvents: "auto" }} />
-                    )}
-                </div>
+                        <button data-vb-hit="" type="button" aria-label={label} onClick={press} style={fallbackStyle}>
+                            {label}
+                        </button>
+                    ))}
             </div>
         )
     }

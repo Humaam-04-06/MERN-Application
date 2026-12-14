@@ -6,8 +6,8 @@ import RadialRevealButton from '../originkit/ui/radial-reveal-button.tsx';
 import VelourBolster from '../originkit/ui/velour-bolster.tsx';
 
 // Cap simultaneous WebGL2 contexts across mounted VelourBolster instances so dense grids
-// never exhaust Chromium's context budget and evict navbar, showcase, or footer WebGL canvases.
-const MAX_ACTIVE_VELOUR_GL = 2;
+// never exhaust Chromium's context budget while allowing all landing CTAs + navbar live WebGL.
+const MAX_ACTIVE_VELOUR_GL = 6;
 const activeVelourSlots = new Set();
 let nextVelourSlotToken = 1;
 

@@ -120,8 +120,8 @@ describe('Vercel Serverless & DB caching configuration (unit)', () => {
     const vercelConfig = JSON.parse(vercelRaw);
 
     expect(vercelConfig.outputDirectory).toBe('client/dist');
-    expect(vercelConfig.installCommand).toContain('npm --prefix server install');
-    expect(vercelConfig.installCommand).toContain('npm --prefix client install');
+    expect(vercelConfig.installCommand).toContain('npm --prefix server install --omit=dev');
+    expect(vercelConfig.installCommand).toContain('npm --prefix client install --include=dev');
     expect(vercelConfig.buildCommand).toContain('npm --prefix client run build');
     expect(vercelConfig.functions?.['api/**/*.mjs']?.maxDuration).toBeGreaterThanOrEqual(15);
 
